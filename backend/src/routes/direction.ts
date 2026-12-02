@@ -9,10 +9,10 @@ import { fenetreDe, partEcoulee } from "../lib/periodes.js";
 import { valeurPonderee } from "../lib/pipeline.js";
 import {
   BAREME_PCT,
-  beneficeVide,
+  assietteVide,
   commissionCumulee,
   commissionDe,
-  type BeneficeParNature,
+  type AssietteParNature,
 } from "../lib/commissions.js";
 
 export const directionRouter = Router();
@@ -407,15 +407,15 @@ async function agregatsParVendeur(perimetre: Prisma.VenteWhereInput | null = nul
     },
   });
 
-  /* Le bénéfice est ventilé par nature en plus d'être cumulé : depuis que le
-     taux dépend de ce qui est vendu, un bénéfice global ne permet plus de
-     retrouver une commission. */
+  /* L'assiette des commissions est ventilée par nature en plus d'être
+     cumulée : depuis que le taux dépend de ce qui est vendu, un total global
+     ne permet plus de retrouver une commission. */
   type Agregat = {
     ca: number;
-    /** Chiffre d'affaires des seules ventes chiffrées : assiette du taux. */
+    /** Chiffre d'affaires des seules ventes chiffrées : assiette du taux de marge. */
     caEvalue: number;
     benefice: number;
-    beneficeParNature: BeneficeParNature;
+    caParNature: AssietteParNature;
     nbVentes: number;
     derniereVente: Date | null;
   };
@@ -427,17 +427,19 @@ async function agregatsParVendeur(perimetre: Prisma.VenteWhereInput | null = nul
       ca: 0,
       caEvalue: 0,
       benefice: 0,
-      beneficeParNature: beneficeVide(),
+      caParNature: assietteVide(),
       nbVentes: 0,
       derniereVente: null,
     };
     const marge = margeDe(l);
     const montant = montantDe(l);
     acc.ca += montant;
+    /* Hors du test sur la marge : la commission porte sur le chiffre
+       d'affaires et n'attend plus le prix d'achat. */
+    acc.caParNature[l.nature] += montant;
     if (marge !== null) {
       acc.caEvalue += montant;
       acc.benefice += marge;
-      acc.beneficeParNature[l.nature] += marge;
     }
     acc.nbVentes += 1;
     if (!acc.derniereVente || l.dateVente > acc.derniereVente) acc.derniereVente = l.dateVente;
@@ -584,7 +586,7 @@ directionRouter.get("/equipe-commerciale", async (req, res) => {
         benefice,
         nbVentes: a?.nbVentes ?? 0,
         derniereVente: a?.derniereVente ?? null,
-        commission: commissionCumulee(a?.beneficeParNature ?? beneficeVide(), m.tauxCommissionPct),
+        commission: commissionCumulee(a?.caParNature ?? assietteVide(), m.tauxCommissionPct),
       };
     })
     /* Du plus gros contributeur au plus petit : c'est le classement que
@@ -747,7 +749,7 @@ directionRouter.get("/commercial/:id", async (req, res) => {
   let ca = 0;
   let benefice = 0;
   let caEvalue = 0;
-  const beneficeParNature = beneficeVide();
+  const caParNature = assietteVide();
   const clients = new Set<string>();
   const maintenant = new Date();
   const parMois: { mois: string; ca: number; benefice: number; nbVentes: number }[] = [];
@@ -766,10 +768,10 @@ directionRouter.get("/commercial/:id", async (req, res) => {
     const montant = montantDe(v);
     const marge = margeDe(v);
     ca += montant;
+    caParNature[v.nature] += montant;
     if (marge !== null) {
       caEvalue += montant;
       benefice += marge;
-      beneficeParNature[v.nature] += marge;
     }
     clients.add(v.clientNom);
 
@@ -790,8 +792,9 @@ directionRouter.get("/commercial/:id", async (req, res) => {
       montant: Math.round(montant),
       benefice: marge === null ? null : Math.round(marge),
       /* Commission ligne à ligne : c'est ainsi qu'elle se vérifie. Un total
-         seul ne se conteste pas, et une commission se conteste. */
-      commission: marge === null ? null : commissionDe(marge, v.nature, membre.tauxCommissionPct),
+         seul ne se conteste pas, et une commission se conteste. Jamais nulle
+         désormais : son assiette est le montant vendu, connu dès la saisie. */
+      commission: commissionDe(montant, v.nature, membre.tauxCommissionPct),
       /* Le versement voyage avec le montant : les deux écrans lisent le même
          type, et une fiche qui annoncerait une commission sans dire si elle a
          été réglée poserait au directeur la question qu'il vient résoudre. */
@@ -832,7 +835,7 @@ directionRouter.get("/commercial/:id", async (req, res) => {
     },
     chiffreAffaires: Math.round(ca),
     benefice: Math.round(benefice),
-    commissions: commissionCumulee(beneficeParNature, membre.tauxCommissionPct),
+    commissions: commissionCumulee(caParNature, membre.tauxCommissionPct),
     margePct: caEvalue > 0 ? Math.round((benefice / caEvalue) * 100) : null,
     nbVentes: ventes.length,
     /* Ce qui attend encore son prix d'achat : un taux de marge calculé sur la

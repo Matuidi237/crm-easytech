@@ -279,16 +279,10 @@ export default function CommercialPage() {
                         règlement. C'est la question que se pose l'intéressé, et
                         elle décompose l'écart affiché en haut de page. */}
                     <td className="num" data-label={t("fc.colCommission")}>
-                      {v.commission === null ? (
-                        <span className="muted-3">-</span>
-                      ) : (
-                        <>
-                          <span title={montant(v.commission)}>{montantCompact(v.commission)}</span>
-                          <span className={`pill ${v.commissionVerseeLe ? "pill-success" : "pill-warn"} pill-reglement`}>
-                            {v.commissionVerseeLe ? t("co.versee", { date: date(v.commissionVerseeLe) }) : t("co.due")}
-                          </span>
-                        </>
-                      )}
+                      <span title={montant(v.commission)}>{montantCompact(v.commission)}</span>
+                      <span className={`pill ${v.commissionVerseeLe ? "pill-success" : "pill-warn"} pill-reglement`}>
+                        {v.commissionVerseeLe ? t("co.versee", { date: date(v.commissionVerseeLe) }) : t("co.due")}
+                      </span>
                     </td>
                   </tr>
                 ))}

@@ -172,9 +172,10 @@ commercialRouter.get("/tableau-de-bord", async (req, res) => {
   for (const v of mesVentes) {
     const montant = montantDe(v);
     /* Null tant que la direction n'a pas renseigné le prix d'achat. La vente
-       compte alors dans le chiffre d'affaires et dans l'objectif, mais ni dans
-       le bénéfice ni dans la commission : une marge inconnue ne vaut pas zéro,
-       et la compter pour telle afficherait 100 % de marge. */
+       compte alors dans le chiffre d'affaires et dans l'objectif, mais pas
+       dans le bénéfice : une marge inconnue ne vaut pas zéro, et la compter
+       pour telle afficherait 100 % de marge. La commission, elle, ne l'attend
+       plus : elle porte sur le montant vendu. */
     const marge = margeDe(v);
     ca += montant;
     if (marge !== null) {
@@ -193,13 +194,13 @@ commercialRouter.get("/tableau-de-bord", async (req, res) => {
     /* Commission calculée vente par vente, comme sur la fiche que consulte le
        directeur : un total obtenu autrement ne coïnciderait pas avec le détail,
        et c'est le commercial qui aurait à s'expliquer sur l'écart. */
-    const part = marge === null ? null : commissionDe(marge, v.nature, taux);
-    if (part !== null) {
-      commissionsAttendues += part;
-      if (v.commissionVerseeLe) commissionsRecues += part;
-    } else {
-      ventesSansCout += 1;
-    }
+    const part = commissionDe(montant, v.nature, taux);
+    commissionsAttendues += part;
+    if (v.commissionVerseeLe) commissionsRecues += part;
+    /* Le compte des ventes en attente de prix d'achat reste tenu : il ne dit
+       plus ce qui bloque une commission, mais ce qui manque encore à la
+       lecture de la marge, et le taux affiché en dépend. */
+    if (marge === null) ventesSansCout += 1;
 
     const cle = `${v.dateVente.getFullYear()}-${String(v.dateVente.getMonth() + 1).padStart(2, "0")}`;
     const i = indexMois.get(cle);
@@ -460,7 +461,8 @@ commercialRouter.get("/activite", async (req, res) => {
     /* Null tant que le coût manque : l'interface écrit alors « à chiffrer »
        plutôt qu'un zéro qui passerait pour une vente sans marge. */
     benefice: number | null;
-    commission: number | null;
+    /* Jamais nulle : son assiette est le montant vendu, connu dès la saisie. */
+    commission: number;
     commissionVerseeLe: Date | null;
   }[] = [];
 
@@ -476,7 +478,7 @@ commercialRouter.get("/activite", async (req, res) => {
 
     if (!dansLaPeriode) continue;
 
-    if (marge !== null) commissions += commissionDe(marge, v.nature, compte.tauxCommissionPct);
+    commissions += commissionDe(montant, v.nature, compte.tauxCommissionPct);
     if (v.clientId) clients.add(v.clientId);
 
     ajouter(parProduit.get(v.produit) ?? parProduit.set(v.produit, vide()).get(v.produit)!, v);
@@ -503,7 +505,7 @@ commercialRouter.get("/activite", async (req, res) => {
       quantite: v.quantite,
       montant: Math.round(montant),
       benefice: marge === null ? null : Math.round(marge),
-      commission: marge === null ? null : commissionDe(marge, v.nature, compte.tauxCommissionPct),
+      commission: commissionDe(montant, v.nature, compte.tauxCommissionPct),
       commissionVerseeLe: v.commissionVerseeLe,
     });
   }
@@ -841,15 +843,19 @@ commercialRouter.get("/commissions", async (req, res) => {
   let benefice = 0;
   let attendu = 0;
   let recu = 0;
-  /* Ventes dont le coût n'a pas encore été renseigné par la direction : leur
-     commission n'est pas nulle, elle n'est pas encore calculable. Le dire est
-     la seule façon d'expliquer un « attendu » qui va encore monter. */
+  /* Ventes dont le coût n'a pas encore été renseigné par la direction. Cela
+     ne retient plus aucune commission, l'assiette étant le chiffre
+     d'affaires ; c'est le bénéfice affiché à côté qui reste partiel, et le
+     taire ferait lire un relevé incomplet comme un relevé complet. */
   let sansCout = 0;
 
   /* Ce que chaque nature rapporte. Le commercial ne pilote pas son mix de
      vente s'il ne sait pas ce que le service lui a rapporté par rapport au
      matériel, et c'est précisément ce que la grille l'invite à arbitrer. */
-  const parNature = new Map<NatureVente, { nbVentes: number; benefice: number; commission: number }>();
+  const parNature = new Map<
+    NatureVente,
+    { nbVentes: number; chiffreAffaires: number; benefice: number; commission: number }
+  >();
 
   const lignes = ventes.map((v) => {
     const montant = montantDe(v);
@@ -857,16 +863,19 @@ commercialRouter.get("/commissions", async (req, res) => {
        relevé, en attente : la masquer laisserait croire que la vente a été
        oubliée, alors que c'est son coût qui l'est. */
     const marge = margeDe(v);
-    const part = marge === null ? null : commissionDe(marge, v.nature, taux);
+    /* Toujours un montant, jamais null : la commission porte sur ce qui a été
+       vendu, et cela se sait le jour de la vente. */
+    const part = commissionDe(montant, v.nature, taux);
 
-    const n = parNature.get(v.nature) ?? { nbVentes: 0, benefice: 0, commission: 0 };
+    const n = parNature.get(v.nature) ?? { nbVentes: 0, chiffreAffaires: 0, benefice: 0, commission: 0 };
     n.nbVentes += 1;
-    if (marge !== null && part !== null) {
+    n.chiffreAffaires += montant;
+    n.commission += part;
+    attendu += part;
+    if (v.commissionVerseeLe) recu += part;
+    if (marge !== null) {
       n.benefice += marge;
-      n.commission += part;
       benefice += marge;
-      attendu += part;
-      if (v.commissionVerseeLe) recu += part;
     } else {
       sansCout += 1;
     }
@@ -888,20 +897,17 @@ commercialRouter.get("/commissions", async (req, res) => {
       } satisfies Releve);
     releve.nbVentes += 1;
     releve.chiffreAffaires += montant;
-    if (marge !== null && part !== null) {
-      releve.benefice += marge;
-      releve.commission += part;
-      if (v.commissionVerseeLe) {
-        releve.verse += part;
-        if (!releve.dernierVersement || v.commissionVerseeLe > releve.dernierVersement) {
-          releve.dernierVersement = v.commissionVerseeLe;
-        }
-      } else {
-        releve.du += part;
+    releve.commission += part;
+    if (v.commissionVerseeLe) {
+      releve.verse += part;
+      if (!releve.dernierVersement || v.commissionVerseeLe > releve.dernierVersement) {
+        releve.dernierVersement = v.commissionVerseeLe;
       }
     } else {
-      releve.sansCout += 1;
+      releve.du += part;
     }
+    if (marge !== null) releve.benefice += marge;
+    else releve.sansCout += 1;
     parMois.set(cle, releve);
 
     return {
@@ -926,20 +932,25 @@ commercialRouter.get("/commissions", async (req, res) => {
     regle: {
       bareme: BAREME_PCT,
       tauxNegociePct: taux === null || taux === undefined ? null : Number(taux),
-      /* L'assiette est rappelée explicitement : beaucoup de commerciaux
-         attendent un pourcentage du chiffre d'affaires, et découvrir la base
-         de calcul au moment de contester est le pire moment. */
-      assiette: "BENEFICE" as const,
+      /* L'assiette est rappelée explicitement : découvrir la base de calcul
+         au moment de contester est le pire moment. */
+      assiette: "CHIFFRE_AFFAIRES" as const,
     },
     /* Ordre fixe, barème compris : les deux natures figurent toujours, même
        à zéro. Une grille dont une ligne disparaît faute de vente laisserait
        croire qu'elle ne s'applique pas. */
     parNature: (["MATERIEL", "SERVICE"] as const).map((nature) => {
-      const n = parNature.get(nature) ?? { nbVentes: 0, benefice: 0, commission: 0 };
+      const n = parNature.get(nature) ?? {
+        nbVentes: 0,
+        chiffreAffaires: 0,
+        benefice: 0,
+        commission: 0,
+      };
       return {
         nature,
         tauxPct: tauxEffectif(nature, taux),
         nbVentes: n.nbVentes,
+        chiffreAffaires: Math.round(n.chiffreAffaires),
         benefice: Math.round(n.benefice),
         commission: Math.round(n.commission),
       };

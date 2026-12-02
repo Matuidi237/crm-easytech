@@ -260,11 +260,7 @@ export default function FicheCommercialPage() {
                       )}
                     </td>
                     <td className="num" data-label={t("fc.colCommission")}>
-                      {v.commission === null ? (
-                        <span className="muted-3">-</span>
-                      ) : (
-                        <span title={montant(v.commission)}>{montantCompact(v.commission)}</span>
-                      )}
+                      <span title={montant(v.commission)}>{montantCompact(v.commission)}</span>
                     </td>
                   </tr>
                 ))}

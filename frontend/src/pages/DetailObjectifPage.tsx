@@ -432,14 +432,10 @@ export default function DetailObjectifPage() {
                       )}
                     </td>
                     <td className="num" data-label={t("fc.colCommission")}>
-                      {v.commission === null ? (
-                        "—"
-                      ) : (
-                        <span title={montant(v.commission)}>
-                          {montantCompact(v.commission)}
-                          {!v.commissionVerseeLe && <span className="point-attente" title={t("co.due")} />}
-                        </span>
-                      )}
+                      <span title={montant(v.commission)}>
+                        {montantCompact(v.commission)}
+                        {!v.commissionVerseeLe && <span className="point-attente" title={t("co.due")} />}
+                      </span>
                     </td>
                   </tr>
                 ))}

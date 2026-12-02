@@ -4,11 +4,20 @@
  * Un seul endroit décide de ce qu'un commercial touche. La règle est ici, et
  * nulle part ailleurs : la changer ne doit pas obliger à relire les routes.
  *
- * Choix retenu : la commission porte sur le BÉNÉFICE, pas sur le chiffre
- * d'affaires. Commissionner le chiffre d'affaires récompenserait une vente à
- * perte aussi bien qu'une vente rentable ; la marge est ce que l'entreprise
- * encaisse réellement. Si EasyTech tranche autrement, c'est cette fonction
- * qu'il faut modifier, et elle seule.
+ * Choix retenu en décembre 2026 : la commission porte sur le CHIFFRE
+ * D'AFFAIRES. Elle portait jusque-là sur le bénéfice, ce qui était plus juste
+ * en théorie mais inapplicable en pratique : le commercial enregistre une
+ * commande validée dans Zoho sans connaître le prix d'achat, que la direction
+ * renseigne ensuite, et sa commission restait donc indéterminée pendant des
+ * semaines. Une rémunération qu'on ne peut pas annoncer le jour de la vente
+ * ne pilote aucun comportement.
+ *
+ * Ce que cela coûte, assumé : une vente à perte est désormais commissionnée
+ * comme une vente rentable, et la masse versée suit le volume et non la
+ * marge. C'est le prix d'un chiffre immédiat et vérifiable par celui qui le
+ * touche. La surveillance de la rentabilité ne disparaît pas pour autant :
+ * elle passe par la marge, qui reste calculée partout, simplement elle ne
+ * commande plus la paie.
  *
  * Le taux dépend de la NATURE de ce qui est vendu, pas de la personne qui
  * vend. Un commercial reste libre de négocier un taux particulier, qui
@@ -20,7 +29,7 @@
 export type NatureVente = "MATERIEL" | "SERVICE";
 
 /**
- * Barème maison, en pourcentage du bénéfice.
+ * Barème maison, en pourcentage du chiffre d'affaires.
  *
  * Le service est mieux commissionné que le matériel parce qu'il se vend plus
  * difficilement et engage le commercial après la signature. Ces deux valeurs
@@ -64,38 +73,50 @@ export function tauxEffectif(nature: NatureVente | null | undefined, taux: Taux)
 /**
  * Commission due sur une vente.
  *
- * Jamais un montant négatif : une vente à perte ne coûte pas d'argent au
- * commercial, elle ne lui en rapporte simplement pas.
+ * L'assiette est le montant vendu, quantité comprise. Elle est connue dès la
+ * saisie, ce qui est tout l'intérêt : la commission s'annonce le jour même et
+ * ne dépend plus d'un prix d'achat que le commercial n'a pas.
+ *
+ * Jamais un montant négatif. Le cas ne se présente plus guère sur une
+ * assiette de chiffre d'affaires, mais un avoir saisi en négatif ne doit pas
+ * se transformer en dette du commercial.
  */
 export function commissionDe(
-  benefice: number,
+  assiette: number,
   nature: NatureVente | null | undefined,
   taux: Taux
 ): number {
-  return Math.round(Math.max(0, benefice) * (tauxEffectif(nature, taux) / 100));
+  return Math.round(Math.max(0, assiette) * (tauxEffectif(nature, taux) / 100));
 }
 
-/** Bénéfice ventilé par nature, tel que l'accumulent les routes de synthèse. */
-export type BeneficeParNature = Record<NatureVente, number>;
+/**
+ * Assiette ventilée par nature, telle que l'accumulent les routes de synthèse.
+ *
+ * C'est du chiffre d'affaires depuis que la commission porte dessus. Le nom
+ * le dit : « beneficeParNature » aurait continué de désigner un bénéfice dans
+ * tout le code alors qu'on y range autre chose, et c'est exactement ainsi
+ * qu'une règle de paie se recalcule un jour sur la mauvaise colonne.
+ */
+export type AssietteParNature = Record<NatureVente, number>;
 
-export function beneficeVide(): BeneficeParNature {
+export function assietteVide(): AssietteParNature {
   return { MATERIEL: 0, SERVICE: 0 };
 }
 
 /**
  * Commission d'un cumul de ventes.
  *
- * Depuis que le taux dépend de la nature, un total de bénéfice ne suffit plus
- * à retrouver une commission : il faut la ventilation. Les routes de synthèse
- * accumulent donc le bénéfice par nature et passent par ici.
+ * Depuis que le taux dépend de la nature, un total ne suffit plus à retrouver
+ * une commission : il faut la ventilation. Les routes de synthèse accumulent
+ * donc l'assiette par nature et passent par ici.
  *
  * L'arrondi se fait sur le cumul, là où le relevé détaillé arrondit vente par
  * vente : les deux peuvent différer de quelques francs sur un gros volume.
  * C'est assumé, le relevé détaillé faisant foi puisque c'est lui qu'on verse.
  */
-export function commissionCumulee(benefices: BeneficeParNature, taux: Taux): number {
+export function commissionCumulee(assiettes: AssietteParNature, taux: Taux): number {
   return (
-    commissionDe(benefices.MATERIEL, "MATERIEL", taux) +
-    commissionDe(benefices.SERVICE, "SERVICE", taux)
+    commissionDe(assiettes.MATERIEL, "MATERIEL", taux) +
+    commissionDe(assiettes.SERVICE, "SERVICE", taux)
   );
 }

@@ -542,6 +542,7 @@ export default function VentesPage() {
                   <th className="num">{t("ve.quantite")}</th>
                   <th className="num">{t("fc.colMontant")}</th>
                   <th className="num">{t("fc.colBenefice")}</th>
+                  <th className="num">{t("fc.colCommission")}</th>
                   <th />
                 </tr>
               </thead>
@@ -578,6 +579,17 @@ export default function VentesPage() {
                         ) : (
                           montantCompact(v.benefice)
                         )}
+                      </td>
+                      {/* La commission a sa colonne depuis qu'elle se calcule
+                          sur le prix de vente : c'est la reponse que le
+                          commercial vient chercher en enregistrant sa
+                          commande, et elle est connue des la saisie. */}
+                      <td
+                        className="num td-strong"
+                        data-label={t("fc.colCommission")}
+                        title={montant(v.commission)}
+                      >
+                        {montantCompact(v.commission)}
                       </td>
                       <td className="num">
                         {/* Une commission versée verrouille la ligne côté

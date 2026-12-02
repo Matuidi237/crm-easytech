@@ -72,7 +72,7 @@ isolées à dessein, chacune dans un fichier, chacune documentée.
 
 | Règle | Fichier | Valeur chez EasyTech |
 |---|---|---|
-| Barème de commission | `backend/src/lib/commissions.ts` | 3 % matériel, 5 % service, assis sur le bénéfice |
+| Barème de commission | `backend/src/lib/commissions.ts` | 3 % matériel, 5 % service, assis sur le chiffre d'affaires |
 | Journée de travail | `backend/src/routes/planning.ts` | 8 heures, `MINUTES_CIBLE_PAR_JOUR` |
 | Devise | `frontend/src/i18n/index.tsx` | XAF, sans sous-unité |
 

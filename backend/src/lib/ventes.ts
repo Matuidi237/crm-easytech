@@ -7,13 +7,17 @@
  * son coût.
  *
  * Tout l'enjeu tient dans la conséquence : un coût absent n'est pas un coût
- * nul. Le traiter comme zéro afficherait une marge de 100 %, une commission
- * imméritée et un classement à la rentabilité faux. Ce fichier existe pour
- * que cette distinction se fasse au même endroit partout, plutôt que d'être
- * refaite, et oubliée, à chaque route.
+ * nul. Le traiter comme zéro afficherait une marge de 100 % et un classement
+ * à la rentabilité faux. Ce fichier existe pour que cette distinction se
+ * fasse au même endroit partout, plutôt que d'être refaite, et oubliée, à
+ * chaque route.
+ *
+ * La commission, elle, ne dépend plus du coût depuis décembre 2026 : elle
+ * porte sur le chiffre d'affaires. Marge et commission ont donc cessé de se
+ * suivre, et c'est volontaire.
  */
 
-import { beneficeVide, commissionCumulee, type BeneficeParNature, type Taux } from "./commissions.js";
+import { assietteVide, commissionCumulee, type AssietteParNature, type Taux } from "./commissions.js";
 
 /** Décimal Prisma, nombre, ou rien. */
 type Montant = { toString(): string } | number | null | undefined;
@@ -65,7 +69,11 @@ export type Cumul = {
   caEvalue: number;
   benefice: number;
   nbVentesEvaluees: number;
-  beneficeParNature: BeneficeParNature;
+  /* L'assiette des commissions, ventilée par nature. Du chiffre d'affaires,
+     et non du bénéfice : elle se remplit donc à chaque ligne, y compris
+     celles dont le coût manque encore. C'est tout l'objet du changement, une
+     commission ne dépend plus d'un prix d'achat que le vendeur n'a pas. */
+  caParNature: AssietteParNature;
 };
 
 export function cumulVide(): Cumul {
@@ -76,7 +84,7 @@ export function cumulVide(): Cumul {
     caEvalue: 0,
     benefice: 0,
     nbVentesEvaluees: 0,
-    beneficeParNature: beneficeVide(),
+    caParNature: assietteVide(),
   };
 }
 
@@ -86,13 +94,17 @@ export function ajouter(c: Cumul, v: LigneVente): Cumul {
   c.ca += montant;
   c.nbVentes += 1;
   c.quantite += v.quantite;
+  /* Hors du test sur la marge, contrairement à avant : l'assiette des
+     commissions ne dépend plus du coût, et la laisser dans la branche
+     « chiffré » aurait silencieusement privé de commission toute vente en
+     attente de son prix d'achat. */
+  if (v.nature) c.caParNature[v.nature] += montant;
 
   const marge = margeDe(v);
   if (marge !== null) {
     c.caEvalue += montant;
     c.benefice += marge;
     c.nbVentesEvaluees += 1;
-    if (v.nature) c.beneficeParNature[v.nature] += marge;
   }
   return c;
 }
@@ -110,7 +122,7 @@ export function margePct(c: Cumul): number | null {
 
 /** Commission due sur le cumul, chaque nature à son taux. */
 export function commissionDuCumul(c: Cumul, taux: Taux): number {
-  return commissionCumulee(c.beneficeParNature, taux);
+  return commissionCumulee(c.caParNature, taux);
 }
 
 /** Ce qui attend encore un coût, pour le dire plutôt que de le taire. */

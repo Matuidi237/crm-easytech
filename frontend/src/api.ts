@@ -1149,14 +1149,17 @@ export type ReleveCommissions = {
     bareme: BaremeCommission;
     /** Non nul quand un taux particulier a été négocié : il remplace le barème. */
     tauxNegociePct: number | null;
-    /** Base de calcul. Le bénéfice, jamais le chiffre d'affaires. */
-    assiette: "BENEFICE";
+    /** Base de calcul. Le chiffre d'affaires depuis décembre 2026. */
+    assiette: "CHIFFRE_AFFAIRES";
   };
   /** Les deux natures, toujours, même sans vente : c'est une grille. */
   parNature: {
     nature: NatureVente;
     tauxPct: number;
     nbVentes: number;
+    /** L'assiette de la commission. */
+    chiffreAffaires: number;
+    /** Partiel tant que des prix d'achat manquent : il ne commande pas la paie. */
     benefice: number;
     commission: number;
   }[];
@@ -1891,7 +1894,14 @@ export type VenteCommercial = {
    * écrivent alors « à chiffrer ».
    */
   benefice: number | null;
-  commission: number | null;
+  /**
+   * Toujours un montant depuis que l'assiette est le chiffre d'affaires.
+   *
+   * Elle était nulle tant que le prix d'achat manquait, ce qui laissait le
+   * commercial sans réponse pendant des semaines. Le bénéfice au-dessus,
+   * lui, reste nul dans ce cas : les deux ne se suivent plus.
+   */
+  commission: number;
   /** Null tant que la commission n'a pas été versée. */
   commissionVerseeLe: string | null;
 };

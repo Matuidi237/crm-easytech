@@ -129,7 +129,7 @@ export default function CommissionsPage() {
         <header className="panneau-tete">
           <h2>{t("cm.baremeTitre")}</h2>
           <span className="panneau-note">
-            {regle.tauxNegociePct !== null ? t("cm.baremeNegocie") : t("cm.assietteBenefice")}
+            {regle.tauxNegociePct !== null ? t("cm.baremeNegocie") : t("cm.assietteCa")}
           </span>
         </header>
         <table className="rangs">
@@ -146,8 +146,12 @@ export default function CommissionsPage() {
                   <span className="rang-texte">{t(`nature.${n.nature}` as CleTraduction)}</span>
                 </td>
                 <td className="rang-chiffre">{t("cm.ventesN", { n: nombre(n.nbVentes) })}</td>
-                <td className="rang-chiffre" title={montant(n.benefice)}>
-                  {montantCompact(n.benefice)}
+                {/* Le chiffre d'affaires et non le benefice : c'est lui que
+                    le taux multiplie, et afficher a cote d'un « 3 % » une
+                    somme qui ne donne pas le montant de droite rend la ligne
+                    impossible a verifier. */}
+                <td className="rang-chiffre" title={montant(n.chiffreAffaires)}>
+                  {montantCompact(n.chiffreAffaires)}
                 </td>
                 <td className="rang-chiffre rang-montant" title={montant(n.commission)}>
                   {montantCompact(n.commission)}
@@ -199,8 +203,16 @@ export default function CommissionsPage() {
                     <td className="num" data-label={t("cm.colVentes")}>
                       {nombre(m.nbVentes)}
                     </td>
+                    {/* Un mois dont aucune vente n est chiffree affiche
+                        « a chiffrer » et non zero : zero se lit comme un mois
+                        sans marge, ce qui est une information, alors qu on
+                        n en a aucune. La commission, elle, est connue. */}
                     <td className="num" data-label={t("cm.colBenefice")} title={montant(m.benefice)}>
-                      {montantCompact(m.benefice)}
+                      {m.sansCout >= m.nbVentes ? (
+                        <span className="muted-3">{t("ve.aChiffrer")}</span>
+                      ) : (
+                        montantCompact(m.benefice)
+                      )}
                     </td>
                     <td
                       className="num td-strong"
@@ -305,27 +317,20 @@ export default function CommissionsPage() {
                     <td className="num" data-label={t("cm.colTaux")}>
                       {v.tauxPct === undefined ? "—" : `${nombre(v.tauxPct)}%`}
                     </td>
-                    {/* Sans coût, pas de commission calculable : l'écrire vaut
-                        mieux qu'un zéro, qui se lirait comme une vente qui ne
-                        rapporte rien. */}
+                    {/* Le detail du calcul en infobulle : une commission se
+                        conteste, et se contester suppose de pouvoir la
+                        refaire. L assiette est le montant vendu, connu des la
+                        saisie, donc la case n est jamais vide. */}
                     <td
                       className="num td-strong"
                       data-label={t("cm.colPart")}
-                      title={
-                        v.benefice === null || v.commission === null
-                          ? undefined
-                          : t("cm.calculDetail", {
-                              benefice: montant(Math.max(0, v.benefice)),
-                              taux: nombre(v.tauxPct ?? 0),
-                              commission: montant(v.commission),
-                            })
-                      }
+                      title={t("cm.calculDetail", {
+                        montant: montant(v.montant),
+                        taux: nombre(v.tauxPct ?? 0),
+                        commission: montant(v.commission),
+                      })}
                     >
-                      {v.commission === null ? (
-                        <span className="muted-3">{t("ve.aChiffrer")}</span>
-                      ) : (
-                        montantCompact(v.commission)
-                      )}
+                      {montantCompact(v.commission)}
                     </td>
                     <td data-label={t("cm.colStatut")}>
                       {v.commissionVerseeLe ? (

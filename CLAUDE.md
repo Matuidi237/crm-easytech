@@ -51,18 +51,38 @@ annoncer qu'une page fonctionne sans l'avoir regardée.
 
 ## Règles de gestion à ne pas contourner
 
-**La commission porte sur le bénéfice, jamais sur le chiffre d'affaires**, et le
-taux dépend de la nature de ce qui est vendu : 3 % sur le matériel, 5 % sur le
-service. Un taux négocié sur un compte remplace le barème pour les deux natures.
-Tout cela vit dans `backend/src/lib/commissions.ts` et nulle part ailleurs.
+**La commission porte sur le chiffre d'affaires**, et le taux dépend de la
+nature de ce qui est vendu : 3 % sur le matériel, 5 % sur le service. Un taux
+négocié sur un compte remplace le barème pour les deux natures. Tout cela vit
+dans `backend/src/lib/commissions.ts` et nulle part ailleurs.
+
+Elle portait sur le bénéfice jusqu'en décembre 2026. C'était plus juste en
+théorie et inapplicable en pratique : le commercial ne connaît pas le prix
+d'achat au moment où il enregistre sa commande, et sa commission restait donc
+indéterminée pendant des semaines. Décision prise en connaissance du coût, une
+vente à perte est désormais commissionnée comme une vente rentable et la masse
+versée triple environ. La rentabilité reste surveillée par la marge, qui
+continue d'être calculée partout, simplement elle ne commande plus la paie.
+
+Conséquence à ne pas défaire : l'assiette des commissions s'accumule sur TOUTES
+les lignes, y compris celles dont le coût manque (`caParNature` dans
+`backend/src/lib/ventes.ts`). La ranger dans la branche « chiffré » priverait
+silencieusement de commission toute vente en attente de son prix d'achat, ce
+qui est exactement le problème qu'on vient de résoudre. Et `commissionDe()`
+prend un nombre : le compilateur ne distinguera jamais une assiette d'une
+marge, c'est à la relecture de le faire.
 
 **Un coût absent n'est pas un coût nul.** Le commercial enregistre une commande
 validée dans Zoho et ne connaît pas le prix d'achat ; la direction le renseigne
-ensuite. Tant qu'il manque, la vente compte dans le chiffre d'affaires et dans
-les objectifs, mais reste hors marge, hors classement à la rentabilité et hors
-commission. Chaque agrégat distingue donc le chiffre d'affaires total de
+ensuite. Tant qu'il manque, la vente compte dans le chiffre d'affaires, dans
+les objectifs et dans la commission, mais reste hors marge et hors classement
+à la rentabilité. Chaque agrégat distingue donc le chiffre d'affaires total de
 l'assiette chiffrée, seule base honnête d'un taux de marge. Voir
 `backend/src/lib/ventes.ts`.
+
+Un écran qui affiche un bénéfice de zéro là où le coût manque ment : il faut
+écrire « à chiffrer ». Zéro se lit comme une vente sans marge, ce qui est une
+information, alors qu'on n'en a aucune.
 
 **La référence du document Zoho est unique sur tout le système.** C'est par elle
 qu'une synchronisation automatique reconnaîtra un jour ce qui est déjà en base
@@ -151,13 +171,16 @@ l'équipe du demandeur. La capacité dit qu'on peut fixer un objectif, elle ne
 dit pas à qui. L'enregistrement est un `upsert` : un seul objectif
 d'encadrement par période et par date de début, le réenregistrer le remplace.
 
-**Mise en service : trois onglets, pour tous les rôles.** Tableau de bord,
-portefeuille client, cotations. Décision d'adoption et non décision technique :
-un outil qui s'ouvre sur onze entrées ne dit pas par où commencer. Seuls les
+**Mise en service : quatre onglets, pour tous les rôles.** Tableau de bord,
+portefeuille client, cotations, ventes. Les trois premiers se lisent, le
+quatrième alimente : sans saisie des commandes validées, ni le chiffre
+d'affaires, ni les objectifs, ni les classements, ni les commissions n'ont de
+source. Pour le reste, décision d'adoption et non décision technique : un
+outil qui s'ouvre sur onze entrées ne dit pas par où commencer. Seuls les
 MENUS sont réduits (`MENU_RESTREINT` dans `frontend/src/vues.ts`), les routes
 restent toutes montées et les écrans de détail s'atteignent depuis les
 indicateurs. Conséquence à surveiller : un écran sans lien entrant depuis l'un
-des trois onglets devient inatteignable. C'est arrivé aux équipes, dont le
+des quatre onglets devient inatteignable. C'est arrivé aux équipes, dont le
 tableau de bord du DG ne comportait aucun lien ; la carte « Meilleur vendeur »
 y mène désormais. Le pipeline et le planning du commercial sont dans ce cas et
 attendent un arbitrage.
@@ -225,8 +248,11 @@ heures.
   par défaut, seulement à la direction et aux administrateurs. Le cahier des
   charges parle d'un « PM habilité » : une case à cocher dans l'écran des
   permissions suffit à la donner.
-- La nouvelle page Ventes et l'écran « À chiffrer » compilent mais n'ont pas
-  encore été ouverts dans un navigateur.
+- L'écran « À chiffrer » compile mais n'a pas encore été ouvert dans un
+  navigateur. La page Ventes, elle, l'a été en décembre 2026 : saisie d'une
+  commande vérifiée de bout en bout, de la recherche du client à la ligne
+  enregistrée. Le retrait d'une ligne passe par un `confirm()` natif et n'a
+  pas pu être exercé automatiquement : reste à vérifier à la main.
 - Registre de modules activables, utile à la fois pour la RH et pour la revente.
 - Paramètres par instance (marque, devise, barème) encore en constantes de code.
 - Le paquet JavaScript dépasse 500 ko et demandera un découpage.
