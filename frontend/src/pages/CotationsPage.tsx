@@ -1,15 +1,20 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
+  COULEURS_NOTE,
+  CouleurNote,
   DemandeCotation,
   FileCotations,
+  MemoCotation,
   PieceCotation,
   StatutCotation,
   SuggestionClient,
   Traitant,
   UrgenceCotation,
   creerCotation,
-  demanderRevisionCotation,
+  creerMemoCotation,
+  modifierMemoCotation,
+  supprimerMemoCotation,
   fetchCotation,
   fetchCotations,
   prendreEnChargeCotation,
@@ -39,6 +44,7 @@ import {
   IconQuote,
   IconSearch,
   IconSend,
+  IconStickyNote,
   IconTrash,
   IconTrend,
   IconUserCircle,
@@ -150,9 +156,6 @@ export default function CotationsPage() {
   const [pieceReponse, setPieceReponse] = useState<File | null>(null);
   const [envoiReponse, setEnvoiReponse] = useState(false);
 
-  const [revision, setRevision] = useState<DemandeCotation | null>(null);
-  const [motifRevision, setMotifRevision] = useState("");
-
   const [reaffectation, setReaffectation] = useState<DemandeCotation | null>(null);
   const [nouveauResponsable, setNouveauResponsable] = useState("");
   const [motifReaffectation, setMotifReaffectation] = useState("");
@@ -201,20 +204,19 @@ export default function CotationsPage() {
      l'impression d'être coincé. Les trois ne s'ouvrent jamais ensemble, ouvrir
      l'une refermant les autres. */
   useEffect(() => {
-    if (!ouvert && !reaffectation && !revision && !detail) return;
+    if (!ouvert && !reaffectation && !detail) return;
     function auClavier(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
       if (ouvert) fermerFormulaire();
       else if (reaffectation) setReaffectation(null);
-      else if (revision) setRevision(null);
-      /* La fiche se ferme en dernier : les trois fenêtres d'action s'ouvrent
+      /* La fiche se ferme en dernier : les fenêtres d'action s'ouvrent
          par-dessus elle, et Échap doit refermer celle du dessus. */
       else fermerDetail();
     }
     window.addEventListener("keydown", auClavier);
     return () => window.removeEventListener("keydown", auClavier);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ouvert, reaffectation, revision, detail]);
+  }, [ouvert, reaffectation, detail]);
 
   /** Ferme la fiche, et retire de l'adresse le dossier qu'elle visait. */
   function fermerDetail() {
@@ -229,10 +231,10 @@ export default function CotationsPage() {
      doigts de quelqu'un qui écrit ne lui apprend rien et risque de lui faire
      perdre le fil. */
   useEffect(() => {
-    if (ouvert || detail || revision || reaffectation) return;
+    if (ouvert || detail || reaffectation) return;
     const minuteur = window.setInterval(() => recharger(), PERIODE_RAFRAICHISSEMENT_MS);
     return () => window.clearInterval(minuteur);
-  }, [ouvert, detail, revision, reaffectation, recharger]);
+  }, [ouvert, detail, reaffectation, recharger]);
 
   const droits = file?.droits ?? {
     traiter: false,
@@ -263,14 +265,6 @@ export default function CotationsPage() {
       );
   }, [toutes, filtreStatut, filtreEtat, filtreUrgence, recherche]);
 
-  /* Les dossiers repartis pour correction, à part. Un chiffrage refait est du
-     travail payé deux fois, et c'est le seul endroit de la page où on peut
-     s'en apercevoir. */
-  const reprises = useMemo(
-    () => toutes.filter((d) => d.nbRevisions > 0 && d.enCircuit),
-    [toutes]
-  );
-
   /** Heures d'attente du dossier qui attend depuis le plus longtemps. */
   const attenteLaPlusAncienne = useMemo(() => {
     const enAttente = toutes.filter((d) => d.statut === "NON_TRAITEE" || d.statut === "EN_COURS");
@@ -287,7 +281,6 @@ export default function CotationsPage() {
   function fermerTout() {
     setOuvert(false);
     setDetail(null);
-    setRevision(null);
     setReaffectation(null);
   }
 
@@ -328,7 +321,6 @@ export default function CotationsPage() {
     setSucces(null);
     setReponse("");
     setPieceReponse(null);
-    setRevision(null);
     setReaffectation(null);
     setDetail(d);
     try {
@@ -385,22 +377,16 @@ export default function CotationsPage() {
     }
   }
 
-  async function envoyerRevision(e: FormEvent) {
-    e.preventDefault();
-    if (!revision) return;
-    const motif = motifRevision.trim();
-    if (motif === "") {
-      setErreur(t("cot.motifRevisionAide"));
-      return;
-    }
-    setErreur(null);
+  /**
+   * Recharge la fiche ouverte, après un geste qui ne la renvoie pas.
+   *
+   * Les mémos ont leurs propres appels et ne rendent pas la demande entière :
+   * sans cette relecture, un mémo posé n'apparaîtrait qu'à la réouverture du
+   * dossier, et on le croirait perdu.
+   */
+  async function rafraichirDetail(id: string) {
     try {
-      const maj = await demanderRevisionCotation(revision.id, motif);
-      setRevision(null);
-      setMotifRevision("");
-      setDetail(maj);
-      setSucces(t("cot.revisionEnvoyee", { reference: maj.reference }));
-      recharger();
+      setDetail(await fetchCotation(id));
     } catch (err) {
       setErreur((err as Error).message);
     }
@@ -1084,62 +1070,6 @@ export default function CotationsPage() {
         </div>
       )}
 
-      {/* La demande de correction, en fenêtre elle aussi. */}
-      {revision && (
-        <div className="modal-backdrop" onClick={() => setRevision(null)} role="presentation">
-          <form
-            className="modal modal-forme"
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={envoyerRevision}
-            role="dialog"
-            aria-modal
-            aria-label={t("cot.demanderRevision")}
-          >
-            <header className="modal-forme-tete">
-              <div>
-                <h3>{t("cot.demanderRevision")}</h3>
-                <p className="modal-sub">
-                  {t("cot.cotationN", { reference: revision.reference })} · {revision.objet}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => setRevision(null)}
-                aria-label={t("commun.fermer")}
-              >
-                <IconClose size={18} />
-              </button>
-            </header>
-
-            <div className="modal-forme-corps">
-              <div className="field">
-                <label htmlFor="cot-motif">{t("cot.motifRevision")}</label>
-                <textarea
-                  id="cot-motif"
-                  rows={4}
-                  value={motifRevision}
-                  onChange={(e) => setMotifRevision(e.target.value)}
-                  placeholder={t("cot.motifRevisionPlaceholder")}
-                  autoFocus
-                />
-                <div className="field-hint">{t("cot.motifRevisionAide")}</div>
-              </div>
-            </div>
-
-            <div className="modal-forme-pied">
-              <button type="button" className="btn btn-ghost" onClick={() => setRevision(null)}>
-                {t("commun.annuler")}
-              </button>
-              <button type="submit" className="btn btn-primary">
-                <IconSend size={15} />
-                {t("cot.demanderRevision")}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
       {/* La fiche en fenetre, comme le formulaire de demande. En panneau au
           fil de la page, elle poussait la liste loin vers le bas et obligeait
           a remonter pour passer au dossier suivant ; surtout, elle melait en
@@ -1224,6 +1154,15 @@ export default function CotationsPage() {
                 )}
                 <ListePieces pieces={piecesBesoin} />
               </section>
+
+              {/* Les memos, juste apres le besoin : ce sont les precisions qui
+                  lui sont venues apres coup, et les lire ailleurs reviendrait
+                  a chiffrer sur un besoin perime. */}
+              <MemosCotation
+                demande={detail}
+                moiId={utilisateur?.id ?? null}
+                onChange={() => rafraichirDetail(detail.id)}
+              />
 
               {(detail.reponse || piecesCotation.length > 0) && (
                 <section className="cot-bloc cot-bloc-reponse">
@@ -1350,24 +1289,16 @@ export default function CotationsPage() {
                 )}
             </div>
 
-            {/* Les deux issues du demandeur, dans le pied fixe. Au fil du
-                corps, elles passaient sous l'historique du dossier : il
-                fallait derouler toute la fiche pour accuser reception d'une
-                cotation qu'on venait de lire en haut. */}
+            {/* L'issue du demandeur, dans le pied fixe. Au fil du corps, elle
+                passait sous l'historique du dossier : il fallait derouler
+                toute la fiche pour accuser reception d'une cotation qu'on
+                venait de lire en haut. Le renvoi pour correction n'y figure
+                plus : une precision se pose en memo, sans defaire le
+                chiffrage rendu. */}
             {detail.statut === "TRAITEE" && detail.commercialId === utilisateur?.id && (
               <div className="modal-forme-pied cot-fiche-pied">
                 <span className="field-hint">{t("cot.receptionAide")}</span>
                 <div className="form-actions">
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    onClick={() => {
-                      setMotifRevision("");
-                      setRevision(detail);
-                    }}
-                  >
-                    {t("cot.demanderRevision")}
-                  </button>
                   <button
                     type="button"
                     className="btn btn-primary"
@@ -1591,76 +1522,242 @@ export default function CotationsPage() {
         )}
       </section>
 
-      {/* Les dossiers repris. Section à part, et non une pastille de plus sur
-          la ligne : une reprise n'est pas un état du dossier, c'est un coût
-          pour l'entreprise, et il ne se voit qu'en les regroupant. */}
-      {reprises.length > 0 && (
-        <section className="cot-section">
-          <header className="cot-section-tete">
-            <h2>{t("cot.sectionRevision")}</h2>
-            <span className="tag">
-              {reprises.length === 1
-                ? t("cot.reprisesUnDossier")
-                : t("cot.reprisesNDossiers", { n: nombre(reprises.length) })}
-            </span>
-          </header>
-          <div className="cot-reprises">
-            {reprises.map((d) => (
-              /* La carte entière ouvre le dossier. Un bouton « Ouvrir le
-                 dossier » en bout de ligne obligeait à viser, alors que rien
-                 d'autre n'est cliquable ici. */
-              <button
-                type="button"
-                key={d.id}
-                className="cot-reprise"
-                onClick={() => ouvrirDetail(d)}
-              >
-                <span className="cot-reprise-tete">
-                  <span className="cot-ref">
-                    {t("cot.cotationN", { reference: d.reference })}
-                  </span>
-                  <span className="cot-reprise-objet">{d.objet}</span>
-                  {/* Le nombre de reprises porte le coût : un dossier repris
-                      trois fois n'est pas le même problème qu'un dossier
-                      repris une fois. */}
-                  <span className="pill pill-reprise">
-                    {d.nbRevisions === 1
-                      ? t("cot.repriseUneFois")
-                      : t("cot.reprisesFois", { n: nombre(d.nbRevisions) })}
-                  </span>
-                </span>
-
-                {/* Le motif est la seule chose qu'on vient lire ici : c'est
-                    lui qui dit ce qui a été mal chiffré ou mal exprimé. Il
-                    porte donc une citation, pas une ligne de plus. */}
-                <span className="cot-reprise-motif">{d.motifRevision}</span>
-
-                <span className="cot-reprise-meta">
-                  <span className="cot-reprise-qui">
-                    <span className="cot-reprise-avatar">{initiale(d.commercialNom)}</span>
-                    {d.commercialNom}
-                  </span>
-                  <span className="cot-reprise-sep">·</span>
-                  <span>{d.clientNom}</span>
-                  <span className="cot-reprise-sep">·</span>
-                  <span>{d.responsableNom ?? t("cot.nonAffectee")}</span>
-                  {d.revisionDemandeeLe && (
-                    <>
-                      <span className="cot-reprise-sep">·</span>
-                      <span>{t("cot.revisionDemandeeLe", { date: date(d.revisionDemandeeLe) })}</span>
-                    </>
-                  )}
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
       <p className="cot-pied-page">
         <IconClock size={14} />
         {t("cot.majAuto")}
       </p>
     </>
+  );
+}
+
+const BROUILLON_MEMO = {
+  id: null as string | null,
+  texte: "",
+  couleur: "JAUNE" as CouleurNote,
+};
+
+/**
+ * Les mémos d'un dossier, façon pense-bête.
+ *
+ * Ils remplacent le renvoi d'une cotation pour correction. Ce que le
+ * commercial voulait dire en renvoyant un chiffrage tenait presque toujours en
+ * une phrase : « recommande plutôt le modèle supérieur », « le client est
+ * passé à 40 postes ». Renvoyer le dossier pour cela défaisait un travail
+ * rendu, relançait le compteur de retard et faisait repayer le chiffrage.
+ *
+ * Un mémo s'écrit des deux côtés du circuit, et chacun ne corrige que les
+ * siens : réécrire la phrase d'un autre ferait disparaître ce qu'il avait
+ * demandé.
+ */
+function MemosCotation({
+  demande,
+  moiId,
+  onChange,
+}: {
+  demande: DemandeCotation;
+  moiId: string | null;
+  onChange: () => void;
+}) {
+  const { t, dateHeure } = useLangue();
+  const [brouillon, setBrouillon] = useState(BROUILLON_MEMO);
+  const [ouvert, setOuvert] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const champTexte = useRef<HTMLTextAreaElement>(null);
+
+  /* Le curseur arrive dans le texte : un mémo s'écrit, la couleur n'est qu'un
+     réglage qu'on ne touche souvent pas. */
+  useEffect(() => {
+    if (ouvert) champTexte.current?.focus();
+  }, [ouvert]);
+
+  const memos = demande.memos ?? [];
+  /* Un dossier sorti du circuit ne se commente plus : la précision
+     n'atteindrait personne, et laisserait croire qu'elle a été prise en
+     compte. Les mémos déjà posés restent lisibles. */
+  const commentable = demande.statut !== "CLOTUREE";
+
+  function fermer() {
+    setOuvert(false);
+    setBrouillon(BROUILLON_MEMO);
+    setErreur(null);
+  }
+
+  async function enregistrer() {
+    const texte = brouillon.texte.trim();
+    if (!texte) return;
+    setErreur(null);
+    setEnvoi(true);
+    try {
+      const corps = { texte, couleur: brouillon.couleur };
+      if (brouillon.id) await modifierMemoCotation(demande.id, brouillon.id, corps);
+      else await creerMemoCotation(demande.id, corps);
+      fermer();
+      onChange();
+    } catch (err) {
+      setErreur((err as Error).message);
+    } finally {
+      setEnvoi(false);
+    }
+  }
+
+  async function retirer(m: MemoCotation) {
+    if (!confirm(t("cot.confirmerSuppressionMemo"))) return;
+    setErreur(null);
+    try {
+      await supprimerMemoCotation(demande.id, m.id);
+      onChange();
+    } catch (err) {
+      setErreur((err as Error).message);
+    }
+  }
+
+  return (
+    <section className="cot-bloc cot-memos">
+      <div className="cot-memos-tete">
+        <span className="cot-sous-titre">
+          <IconStickyNote size={15} />
+          {t("cot.memosTitre")}
+        </span>
+        {commentable && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              setBrouillon(BROUILLON_MEMO);
+              setOuvert(true);
+              setErreur(null);
+            }}
+            disabled={ouvert}
+          >
+            <IconPlus size={15} />
+            {t("cot.ajouterMemo")}
+          </button>
+        )}
+      </div>
+
+      {erreur && (
+        <div className="alert alert-error" style={{ marginBottom: 12 }}>
+          <IconAlert />
+          {erreur}
+        </div>
+      )}
+
+      {ouvert && (
+        <div className={`note-saisie couleur-${brouillon.couleur.toLowerCase()}`}>
+          <textarea
+            ref={champTexte}
+            className="note-texte"
+            rows={3}
+            value={brouillon.texte}
+            onChange={(e) => setBrouillon((b) => ({ ...b, texte: e.target.value }))}
+            placeholder={t("cot.memoPlaceholder")}
+            maxLength={800}
+            /* Entrée valide, Maj+Entrée va à la ligne : un mémo tient en une
+               phrase bien plus souvent qu'en un paragraphe. */
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                enregistrer();
+              }
+              if (e.key === "Escape") {
+                /* Le mémo se referme sans propager : sinon Échap fermerait
+                   aussi la fiche, et la phrase en cours serait perdue. */
+                e.stopPropagation();
+                fermer();
+              }
+            }}
+          />
+
+          <div className="note-reglages">
+            <div className="note-couleurs" role="radiogroup" aria-label={t("pl.couleurNote")}>
+              {COULEURS_NOTE.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  role="radio"
+                  aria-checked={brouillon.couleur === c}
+                  aria-label={t(`couleur.${c}` as CleTraduction)}
+                  title={t(`couleur.${c}` as CleTraduction)}
+                  className={`note-pastille couleur-${c.toLowerCase()}${brouillon.couleur === c ? " on" : ""}`}
+                  onClick={() => setBrouillon((b) => ({ ...b, couleur: c }))}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="form-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={fermer}>
+              <IconClose size={15} />
+              {t("commun.annuler")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={enregistrer}
+              disabled={envoi || brouillon.texte.trim() === ""}
+            >
+              <IconCheck size={15} />
+              {envoi ? t("cot.envoiEnCours") : t("commun.enregistrer")}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {memos.length === 0
+        ? !ouvert && <p className="cot-texte muted-3">{t("cot.aucunMemo")}</p>
+        : (
+            <ul className="notes cot-memos-liste">
+              {memos.map((m) => {
+                const mien = m.auteurId !== null && m.auteurId === moiId;
+                return (
+                  <li key={m.id} className={`note couleur-${m.couleur.toLowerCase()}`}>
+                    {/* Le corps n'est cliquable que pour son auteur : ailleurs,
+                        un curseur de saisie promettrait une correction que le
+                        serveur refuserait. */}
+                    {mien ? (
+                      <button
+                        type="button"
+                        className="note-corps"
+                        onClick={() => {
+                          setBrouillon({ id: m.id, texte: m.texte, couleur: m.couleur });
+                          setOuvert(true);
+                          setErreur(null);
+                        }}
+                        title={t("commun.modifier")}
+                      >
+                        <span className="note-contenu">{m.texte}</span>
+                      </button>
+                    ) : (
+                      <span className="note-corps">
+                        <span className="note-contenu">{m.texte}</span>
+                      </span>
+                    )}
+
+                    {/* L'auteur et la date, toujours : un mémo anonyme ne dit
+                        pas si la précision vient du client ou du chiffreur. */}
+                    <div className="note-pied">
+                      <span className="note-meta">
+                        <span className="note-client-nom">{m.auteurNom}</span>
+                        <span className="note-date">{dateHeure(m.createdAt)}</span>
+                      </span>
+                      {mien && (
+                        <button
+                          type="button"
+                          className="note-supprimer"
+                          onClick={() => retirer(m)}
+                          aria-label={t("commun.supprimer")}
+                          title={t("commun.supprimer")}
+                        >
+                          <IconTrash size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+    </section>
   );
 }

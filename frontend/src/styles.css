@@ -8248,144 +8248,56 @@ td.col-actions {
   gap: 16px;
 }
 
-/* Les dossiers repris --------------------------------------------------- */
+/* Les memos du dossier -------------------------------------------------- */
 
-.cot-section {
-  margin-top: 26px;
-}
-
-.cot-section-tete {
+/* Le pense-bete des feuilles de temps, repris tel quel : memes classes
+   « note », meme papier, memes teintes. Un second dessin de note dans la meme
+   application obligerait a reapprendre le meme objet, et les memos ne font
+   pas autre chose que les notes du planning. */
+.cot-memos-tete {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-}
-
-.cot-section-tete h2 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 650;
-  letter-spacing: -0.015em;
-  color: var(--ink);
-}
-
-/* Les dossiers repris. Une carte par dossier, bordee d ambre comme le
-   compteur des demandes en attente : c est du travail a refaire, pas une
-   erreur a sanctionner. Le rouge est reserve au retard. */
-.cot-reprises {
-  display: flex;
-  flex-direction: column;
   gap: 12px;
+  margin-bottom: 10px;
 }
 
-.cot-reprise {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: 100%;
-  padding: 16px 18px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--warn);
-  border-radius: 12px;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
-  transition:
-    box-shadow 0.15s ease,
-    border-color 0.15s ease;
-}
-
-.cot-reprise:hover {
-  border-color: var(--warn);
-  box-shadow: 0 2px 8px rgba(16, 24, 40, 0.09);
-}
-
-.cot-reprise:focus-visible {
-  outline: 2px solid var(--warn);
-  outline-offset: 2px;
-}
-
-.cot-reprise-tete {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 10px;
-}
-
-.cot-reprise-objet {
-  flex: 1;
-  min-width: 0;
-  font-size: 14.5px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.pill-reprise {
-  background: var(--warn-bg);
-  color: var(--warn);
-}
-
-/* Le motif est la seule chose qu on vient lire ici, il porte donc l encre
-   pleine. Pas de filet de citation a sa gauche : la carte en a deja un, et
-   deux traits ambres a 12 px l un de l autre se lisent comme une erreur de
-   mise en page. */
-.cot-reprise-motif {
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--ink);
-}
-
-.cot-reprise-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--ink-3);
-}
-
-.cot-reprise-qui {
+/* L intitule porte l icone du papier : c est le seul bloc de la fiche qui
+   s ecrit au lieu de se lire, et le dire d un mot ne suffisait pas. */
+.cot-memos-tete .cot-sous-titre {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: var(--ink-2);
-  font-weight: 550;
+  margin-top: 0;
 }
 
-.cot-reprise-avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
-  background: var(--brand);
-  color: #fff;
-  font-size: 10.5px;
-  font-weight: 650;
+/* Un memo tient en une phrase et vit dans une fenetre, pas sur une page
+   pleine largeur : la grille des feuilles de temps, calibree pour un panneau,
+   leur donnait des cartes a moitie vides. */
+.cot-memos-liste {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 196px), 1fr));
 }
 
-.cot-reprise-sep {
-  color: var(--border-2);
+.cot-memos-liste .note {
+  min-height: 0;
+  padding: 10px 11px 8px;
 }
 
-/* Sous 600 px, la reference et la pastille ne laissent plus assez de place a
-   l objet : il se repliait mot a mot en une colonne d une largeur de doigt.
-   Il prend donc sa propre ligne, et la carte retrouve sa hauteur normale. */
-@media (max-width: 600px) {
-  .cot-reprise-objet {
-    flex: 1 1 100%;
-    order: 3;
-  }
+.cot-memos-liste .note-contenu {
+  font-size: 13px;
+}
 
-  .cot-reprise-tete {
-    gap: 6px 8px;
-  }
+/* Le nom de l auteur et la date se lisent ensemble : un memo anonyme ne dit
+   pas si la precision vient du commercial ou du chiffreur. */
+.cot-memos-liste .note-meta {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+/* La suppression reste visible sur une seule note : il n y en a qu une ou
+   deux par dossier, et attendre le survol pour la montrer fait chercher. */
+.cot-memos-liste .note-supprimer {
+  opacity: 1;
 }
 
 .cot-pied-page {
@@ -8465,11 +8377,6 @@ td.col-actions {
 
   .champ-recherche {
     flex: 1 1 100%;
-  }
-
-  .cot-reprise-pied {
-    grid-template-columns: auto minmax(0, 1fr);
-    row-gap: 12px;
   }
 
   .cot-piece-meta {

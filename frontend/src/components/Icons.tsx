@@ -432,6 +432,16 @@ export function IconEdit({ size = 17, strokeWidth = 1.7, className }: IconProps)
   );
 }
 
+/** Mémo : le papier au coin replié. */
+export function IconStickyNote({ size = 17, strokeWidth = 1.7, className }: IconProps) {
+  return (
+    <svg {...base(size, strokeWidth)} className={className}>
+      <path d="M4 4.8A1.8 1.8 0 0 1 5.8 3h12.4A1.8 1.8 0 0 1 20 4.8v9.4L14.2 21H5.8A1.8 1.8 0 0 1 4 19.2Z" />
+      <path d="M20 14.2h-4a1.8 1.8 0 0 0-1.8 1.8V21" />
+    </svg>
+  );
+}
+
 /** Ventes : l'étiquette de prix. */
 export function IconTag({ size = 19, strokeWidth = 1.7, className }: IconProps) {
   return (

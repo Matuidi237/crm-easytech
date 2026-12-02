@@ -156,6 +156,10 @@ model Utilisateur {
   /// qui est précisément ce dont on veut surveiller l'accumulation.
   cotationsAffectees DemandeCotation[] @relation("CotationsAffectees")
 
+  /// Les mémos posés sur des demandes de cotation, d'un côté ou de l'autre du
+  /// circuit.
+  memosCotation MemoCotation[] @relation("MemosCotation")
+
   notifications Notification[] @relation("Notifications")
 
   clientsPossedes Client[]      @relation("Proprietaire")
@@ -1302,6 +1306,8 @@ model DemandeCotation {
 
   pieces PieceCotation[]
 
+  memos MemoCotation[]
+
   estDemo Boolean @default(false)
 
   createdAt DateTime @default(now())
@@ -1310,6 +1316,47 @@ model DemandeCotation {
   @@index([commercialId, statut])
   @@index([statut, echeanceLe])
   @@index([clientId])
+  @@index([estDemo])
+}
+
+/// Mémo posé sur une demande de cotation, façon pense-bête.
+///
+/// Il porte la précision qui arrive après coup : « recommander le modèle
+/// supérieur, le client a budget », « finalement 40 postes et non 25 ». Rien
+/// de tout cela ne justifie de renvoyer un chiffrage à refaire, et tout se
+/// perd quand la seule façon de le dire est un message hors de l'outil.
+///
+/// Distinct de « DemandeCotation.description », qui est le besoin tel qu'il a
+/// été soumis. Un mémo s'ajoute sans réécrire la demande, et porte son auteur
+/// et sa date : c'est ce qui permet de savoir ensuite ce qui était connu au
+/// moment du chiffrage.
+model MemoCotation {
+  id String @id @default(uuid())
+
+  demande   DemandeCotation @relation(fields: [demandeId], references: [id], onDelete: Cascade)
+  demandeId String
+
+  auteur   Utilisateur? @relation("MemosCotation", fields: [auteurId], references: [id], onDelete: SetNull)
+  auteurId String?
+
+  /// Le nom double la relation pour que le mémo reste lisible après la
+  /// suppression du compte qui l'a écrit.
+  auteurNom String
+
+  texte String
+
+  /// Teinte du papier, comme les notes des feuilles de temps. Elle ne code
+  /// rien : imposer une signification aux couleurs recréerait la nomenclature
+  /// dont on se passe très bien.
+  couleur String @default("JAUNE")
+
+  estDemo Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([demandeId, createdAt])
+  @@index([auteurId])
   @@index([estDemo])
 }
 

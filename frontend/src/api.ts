@@ -1434,6 +1434,23 @@ export type PieceCotation = {
   createdAt: string;
 };
 
+/**
+ * Mémo posé sur une demande, façon pense-bête.
+ *
+ * Il porte la précision qui arrive après la soumission, celle qui faisait
+ * autrefois renvoyer le chiffrage pour correction alors qu'une phrase
+ * suffisait.
+ */
+export type MemoCotation = {
+  id: string;
+  texte: string;
+  couleur: CouleurNote;
+  auteurId: string | null;
+  auteurNom: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type DemandeCotation = {
   id: string;
   reference: string;
@@ -1451,7 +1468,10 @@ export type DemandeCotation = {
   traiteeLe: string | null;
   recueLe: string | null;
   reponse: string | null;
-  /** Renseignés quand le commercial a renvoyé la cotation pour correction. */
+  /** Mémos posés sur le dossier, du plus ancien au plus récent. */
+  memos: MemoCotation[];
+  /** Renseignés sur les dossiers renvoyés pour correction du temps où
+      l'interface le proposait. Conservés pour que leur histoire se lise. */
   revisionDemandeeLe: string | null;
   motifRevision: string | null;
   nbRevisions: number;
@@ -1589,15 +1609,46 @@ export async function reaffecterCotation(id: string, responsableId: string, moti
   return res.json() as Promise<DemandeCotation>;
 }
 
-/** Renvoie une cotation rendue au chef de projet. Le motif est exigé. */
-export async function demanderRevisionCotation(id: string, motif: string) {
-  const res = await authedFetch(`/api/cotations/${id}/revision`, {
+/* Le renvoi d'une cotation pour correction n'est plus proposé : une précision
+   se pose en mémo, ce qui évite de défaire un chiffrage rendu pour une phrase.
+   Les trois appels qui suivent remplacent « demanderRevisionCotation ». */
+
+/** Pose un mémo sur une demande. */
+export async function creerMemoCotation(
+  demandeId: string,
+  corps: { texte: string; couleur: CouleurNote }
+) {
+  const res = await authedFetch(`/api/cotations/${demandeId}/memos`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ motif }),
+    body: JSON.stringify(corps),
   });
-  if (!res.ok) throw new Error((await res.json()).error ?? "La demande de révision a échoué.");
-  return res.json() as Promise<DemandeCotation>;
+  if (!res.ok) throw new Error((await res.json()).error ?? "Le mémo n'a pas pu être enregistré.");
+  return res.json() as Promise<MemoCotation>;
+}
+
+/** Corrige son propre mémo. */
+export async function modifierMemoCotation(
+  demandeId: string,
+  memoId: string,
+  corps: { texte: string; couleur: CouleurNote }
+) {
+  const res = await authedFetch(`/api/cotations/${demandeId}/memos/${memoId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(corps),
+  });
+  if (!res.ok) throw new Error((await res.json()).error ?? "Le mémo n'a pas pu être corrigé.");
+  return res.json() as Promise<MemoCotation>;
+}
+
+/** Retire son propre mémo. */
+export async function supprimerMemoCotation(demandeId: string, memoId: string) {
+  const res = await authedFetch(`/api/cotations/${demandeId}/memos/${memoId}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) throw new Error((await res.json()).error ?? "Le mémo n'a pas pu être retiré.");
+  return res.json();
 }
 
 export async function supprimerCotation(id: string) {

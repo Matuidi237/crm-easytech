@@ -28,8 +28,12 @@ export const TYPES_NOTIFICATION = [
   "cotation.reaffectee",
   "cotation.retiree",
   "cotation.transmise",
+  /* Conservé bien que l'interface n'offre plus de renvoyer une cotation pour
+     correction : des avis de ce type sont déjà en base, et retirer le type
+     rendrait leur phrase intraduisible. */
   "cotation.revision",
   "cotation.receptionnee",
+  "cotation.memo",
 ] as const;
 
 export type TypeNotification = (typeof TYPES_NOTIFICATION)[number];

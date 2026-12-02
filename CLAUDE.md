@@ -108,12 +108,20 @@ sans enjeu avant un appel d'offres qui ferme vendredi. Le retard n'est compté
 que tant que la cotation n'est pas rendue : le délai de réception appartient au
 commercial, pas au chef de projet.
 
-**Une cotation rendue peut être renvoyée pour correction**, avec un motif
-obligatoire. Sans cette issue, le commercial qui reçoit un chiffrage erroné n'a
-le choix qu'entre l'accepter et laisser pourrir la demande. Le dossier retourne
-au chef de projet et le compteur de retard reprend, mais `traiteeLe` n'est pas
-effacée : la cotation A été transmise une fois, et l'effacer retirerait du
-calcul de tenue des délais un dossier qui compte.
+**Une précision se pose en mémo, elle ne renvoie pas le dossier.** Le renvoi
+d'une cotation pour correction a été retiré de l'interface en décembre 2026 :
+ce que le commercial voulait dire tenait presque toujours en une phrase
+(« recommande plutôt le modèle supérieur », « le client est passé à 40
+postes »), et renvoyer le dossier pour cela défaisait un travail rendu,
+relançait le compteur de retard et faisait repayer le chiffrage. Le mémo
+(`MemoCotation`, routes `/api/cotations/:id/memos`) s'écrit des deux côtés du
+circuit, porte son auteur et sa date, et avertit l'autre bout. Chacun ne
+corrige que les siens, et un dossier clôturé ne se commente plus.
+
+Les colonnes `revisionDemandeeLe`, `motifRevision` et `nbRevisions` restent en
+base, et la ligne d'historique qui les affiche aussi : des dossiers en portent
+la trace, et les effacer réécrirait leur histoire. Le type d'avis
+`cotation.revision` reste déclaré pour la même raison.
 
 **Les références de cotation se numérotent sur le plus grand rang pris**, jamais
 sur le nombre de lignes : une demande retirée ferait retomber le compteur sur

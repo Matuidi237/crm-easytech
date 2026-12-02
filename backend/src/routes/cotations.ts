@@ -49,6 +49,28 @@ const SELECT_PIECE = {
   createdAt: true,
 } as const;
 
+/**
+ * Teintes de papier d'un mémo.
+ *
+ * Les mêmes que les notes des feuilles de temps, et pour la même raison :
+ * elles ne codent rien. Le serveur ne retient que le nom et refuse ce qu'il
+ * ne connaît pas, pour qu'une couleur inventée ne donne pas un mémo invisible.
+ */
+const COULEURS_MEMO = ["JAUNE", "ROSE", "BLEU", "VERT", "VIOLET"];
+
+/** Longueur d'un mémo. Au-delà, c'est un cahier des charges, pas une précision. */
+const LONGUEUR_MAX_MEMO = 800;
+
+const SELECT_MEMO = {
+  id: true,
+  texte: true,
+  couleur: true,
+  auteurId: true,
+  auteurNom: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
 const SELECT_DEMANDE = {
   id: true,
   reference: true,
@@ -89,6 +111,10 @@ const SELECT_DEMANDE = {
     },
     orderBy: { createdAt: "asc" },
   },
+  /* Les mémos voyagent avec la demande, comme l'historique : ils sont courts,
+     et c'est précisément en ouvrant le dossier qu'on doit les voir, pas au
+     prix d'un second appel que le chef de projet pressé ne déclenchera pas. */
+  memos: { select: SELECT_MEMO, orderBy: { createdAt: "asc" } },
 } as const;
 
 type DemandeBrute = Prisma.DemandeCotationGetPayload<{ select: typeof SELECT_DEMANDE }>;
@@ -801,52 +827,125 @@ cotationsRouter.post("/:id/reception", async (req, res) => {
   res.json(enrichir(maj));
 });
 
-/**
- * Le commercial renvoie la cotation pour révision.
+/* ==========================================================================
+   Mémos
+   ========================================================================== */
+
+/*
+ * Le renvoi d'une cotation pour correction n'est plus proposé.
  *
- * Sans cette issue, celui qui reçoit un chiffrage erroné n'a le choix qu'entre
- * l'accepter et laisser pourrir la demande, ce qui est exactement le genre de
- * silence que ce module doit faire cesser. Le dossier retourne au chef de
- * projet avec le motif, et le compteur de retard reprend.
+ * Il mettait le dossier à refaire pour une précision qui tenait en une
+ * phrase : « prends plutôt le modèle supérieur », « le client est passé à 40
+ * postes ». Le mémo tient ce rôle sans défaire le travail rendu ni relancer
+ * le compteur de retard. Les colonnes « revisionDemandeeLe », « motifRevision »
+ * et « nbRevisions » restent en base : des dossiers en portent, et les effacer
+ * réécrirait leur histoire.
  */
-cotationsRouter.post("/:id/revision", async (req, res) => {
+
+/** Lit et valide le corps d'un mémo, commun à la création et à la correction. */
+function lireCorpsMemo(corps: {
+  texte?: string;
+  couleur?: string;
+}): { erreur: string; code: number } | { donnees: { texte: string; couleur: string } } {
+  const texte = (corps.texte ?? "").trim();
+  if (!texte) return { erreur: "Un mémo vide n'a rien à retenir.", code: 400 };
+  if (texte.length > LONGUEUR_MAX_MEMO) {
+    return { erreur: "Ce mémo est trop long pour un pense-bête.", code: 400 };
+  }
+  const couleur = COULEURS_MEMO.includes(corps.couleur ?? "") ? corps.couleur! : "JAUNE";
+  return { donnees: { texte, couleur } };
+}
+
+/**
+ * Pose un mémo sur une demande.
+ *
+ * Ouvert à qui voit le dossier, des deux côtés du circuit : le commercial y
+ * précise son besoin, le chef de projet y pose une réserve ou une question
+ * sans rendre un chiffrage pour autant. L'avis part vers l'autre bout, sinon
+ * un mémo écrit après la soumission ne serait lu que par hasard.
+ */
+cotationsRouter.post("/:id/memos", async (req, res) => {
   const moi = req.utilisateur!;
   const demande = await prisma.demandeCotation.findFirst({
-    where: { id: req.params.id, commercialId: moi.id },
-    select: { id: true, statut: true, nbRevisions: true },
+    where: { AND: [{ id: req.params.id }, perimetre(moi)] },
+    select: {
+      id: true,
+      statut: true,
+      reference: true,
+      objet: true,
+      commercialId: true,
+      responsableId: true,
+    },
   });
   if (!demande) return res.status(404).json({ error: "Demande de cotation introuvable." });
-  if (demande.statut !== "TRAITEE") {
-    return res.status(409).json({ error: "Aucune cotation n'est en attente de votre accord." });
+
+  /* Un dossier clos ne se commente plus : la précision n'atteindrait personne,
+     et laisserait croire qu'elle a été prise en compte. */
+  if (demande.statut === "CLOTUREE") {
+    return res.status(409).json({ error: "Cette demande est sortie du circuit." });
   }
 
-  const motif = (req.body?.motif as string | undefined)?.trim();
-  /* Un renvoi sans motif renvoie le chef de projet à la case départ sans lui
-     dire ce qu'il doit reprendre, et lui fait refaire le même travail. */
-  if (!motif) {
-    return res.status(400).json({ error: "Indiquez ce qui doit être revu dans cette cotation." });
-  }
+  const lu = lireCorpsMemo(req.body ?? {});
+  if ("erreur" in lu) return res.status(lu.code).json({ error: lu.erreur });
 
-  const maj = await prisma.demandeCotation.update({
-    where: { id: demande.id },
+  const memo = await prisma.memoCotation.create({
     data: {
-      statut: "EN_COURS",
-      revisionDemandeeLe: new Date(),
-      motifRevision: motif,
-      nbRevisions: demande.nbRevisions + 1,
+      demandeId: demande.id,
+      auteurId: moi.id,
+      auteurNom: moi.nomComplet,
+      ...lu.donnees,
     },
-    select: SELECT_DEMANDE,
+    select: SELECT_MEMO,
   });
 
+  /* L'avis va à l'autre bout du circuit : au responsable si c'est le
+     demandeur qui écrit, au demandeur sinon. « notifier » écarte de lui-même
+     celui qui vient d'agir, un compte qui est les deux à la fois ne reçoit
+     donc rien. */
   await notifier({
-    destinataireId: maj.responsableId,
+    destinataireId:
+      demande.commercialId === moi.id ? demande.responsableId : demande.commercialId,
     acteurId: moi.id,
-    type: "cotation.revision",
-    donnees: { reference: maj.reference, objet: maj.objet, nom: moi.nomComplet, motif },
-    lien: lienVers(maj.id),
+    type: "cotation.memo",
+    donnees: { reference: demande.reference, objet: demande.objet, nom: moi.nomComplet },
+    lien: lienVers(demande.id),
   });
 
-  res.json(enrichir(maj));
+  res.status(201).json(memo);
+});
+
+/** Corrige son propre mémo. Celui d'un autre ne se réécrit pas. */
+cotationsRouter.patch("/:id/memos/:memoId", async (req, res) => {
+  const moi = req.utilisateur!;
+  const existant = await prisma.memoCotation.findFirst({
+    where: { id: req.params.memoId, demandeId: req.params.id, auteurId: moi.id },
+    select: { id: true },
+  });
+  // 404 et non 403 : on ne confirme pas l'existence du mémo d'un autre.
+  if (!existant) return res.status(404).json({ error: "Mémo introuvable." });
+
+  const lu = lireCorpsMemo(req.body ?? {});
+  if ("erreur" in lu) return res.status(lu.code).json({ error: lu.erreur });
+
+  const memo = await prisma.memoCotation.update({
+    where: { id: existant.id },
+    data: lu.donnees,
+    select: SELECT_MEMO,
+  });
+  res.json(memo);
+});
+
+/** Retire son propre mémo. */
+cotationsRouter.delete("/:id/memos/:memoId", async (req, res) => {
+  const moi = req.utilisateur!;
+  const memo = await prisma.memoCotation.findFirst({
+    where: { id: req.params.memoId, demandeId: req.params.id, auteurId: moi.id },
+    select: { id: true },
+  });
+  if (!memo) return res.status(404).json({ error: "Mémo introuvable." });
+
+  await prisma.memoCotation.delete({ where: { id: memo.id } });
+  res.json({ ok: true });
 });
 
 /* ==========================================================================
