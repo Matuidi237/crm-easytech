@@ -4089,9 +4089,11 @@ td.col-actions {
   margin-bottom: 14px;
 }
 
-/* Le produit tient la place, la quantite n'a besoin que de trois chiffres. */
+/* Une ligne de commande se lit d un trait : ce qui est vendu, combien, a
+   quel prix. Le prix passait a la ligne sous le produit, ce qui obligeait a
+   redescendre pour verifier un chiffre qu on vient de taper. */
 .form-grid-produit {
-  grid-template-columns: 3fr 1fr;
+  grid-template-columns: 2.6fr 0.8fr 1.3fr;
 }
 
 .form-grid-trois {
@@ -4126,34 +4128,47 @@ td.col-actions {
   font-weight: 550;
 }
 
-/* Barre de validation : ce que la vente va produire, puis le bouton. Les deux
-   cote a cote, pour n'enregistrer qu'apres avoir vu le resultat. */
-.barre-vente {
-  display: flex;
-  align-items: center;
+/* La fenetre de saisie d une commande ----------------------------------- */
+
+/* Plus large que la fenetre type : une ligne de commande aligne produit,
+   quantite et prix, et a 640 px les trois colonnes se repliaient l une sous
+   l autre des la premiere ligne.
+
+   Les deux classes dans le selecteur, et non « .vente-fenetre » seule : la
+   largeur type est declaree plus bas dans la feuille, et a specificite egale
+   c est la derniere qui gagne. */
+.modal-forme.vente-fenetre {
+  max-width: 760px;
+}
+
+/* Le total a gauche, les boutons a droite. Le pied type n aligne que des
+   boutons ; ici il porte aussi le chiffre qu on relit avant de valider. */
+.vente-pied {
   justify-content: space-between;
-  gap: 18px;
-  flex-wrap: wrap;
-  margin-top: 20px;
-  padding: 14px 16px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-.barre-chiffres {
-  display: flex;
   align-items: center;
-  gap: 26px;
   flex-wrap: wrap;
-  min-width: 0;
 }
 
-.barre-case {
+.vente-total {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
+}
+
+.vente-total-note {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+@media (max-width: 620px) {
+  .vente-pied {
+    justify-content: flex-end;
+  }
+
+  .vente-total {
+    flex: 1 1 100%;
+  }
 }
 
 .barre-label {
@@ -4239,13 +4254,6 @@ td.col-actions {
     grid-template-columns: 1fr;
   }
 
-  .barre-vente {
-    align-items: stretch;
-  }
-
-  .barre-chiffres {
-    gap: 14px 22px;
-  }
 
   .barre-vente .btn {
     width: 100%;

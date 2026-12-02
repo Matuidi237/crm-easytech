@@ -14,12 +14,15 @@ export default function ChampClient({
   valeur,
   onChange,
   onChoisir,
+  autoFocus = false,
 }: {
   valeur: string;
   /** Appelé à chaque frappe : le rattachement est alors perdu. */
   onChange: (nom: string) => void;
   /** Appelé quand une fiche existante est retenue. */
   onChoisir: (client: SuggestionClient) => void;
+  /** Vrai quand ce champ ouvre une saisie : le curseur y arrive seul. */
+  autoFocus?: boolean;
 }) {
   const { t } = useLangue();
   const [suggestions, setSuggestions] = useState<SuggestionClient[]>([]);
@@ -90,6 +93,10 @@ export default function ChampClient({
       e.preventDefault();
       retenir(suggestions[surligne]);
     } else if (e.key === "Escape") {
+      /* La propagation s'arrête ici : la fenêtre qui contient ce champ se
+         ferme elle aussi sur Échap, et sans cela une première pression
+         emporterait la saisie entière au lieu de la seule liste. */
+      e.stopPropagation();
       setOuvert(false);
     }
   }
@@ -98,6 +105,7 @@ export default function ChampClient({
     <div className="auto" ref={boite}>
       <input
         id="vente-client"
+        autoFocus={autoFocus}
         value={valeur}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={auClavier}

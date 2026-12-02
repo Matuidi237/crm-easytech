@@ -86,6 +86,25 @@ export default function VentesPage() {
   const champ = (cle: "clientNom" | "pays" | "secteurActivite" | "referenceCommande" | "dateVente", valeur: string) =>
     setForm((f) => ({ ...f, [cle]: valeur }));
 
+  /** Ferme la fenêtre et vide ce qui y avait été saisi, la date exceptée. */
+  function fermerFormulaire() {
+    setOuvert(false);
+    setForm((f) => ({ ...VIDE, dateVente: f.dateVente, lignes: [{ ...LIGNE_VIDE }] }));
+  }
+
+  /* Échap referme la fenêtre, comme partout ailleurs. Ne pas y répondre donne
+     l'impression d'être coincé dans un formulaire. Les listes de suggestions
+     traitent la touche avant nous et arrêtent sa propagation : refermer une
+     liste ouverte ne referme donc pas la saisie derrière elle. */
+  useEffect(() => {
+    if (!ouvert) return;
+    function auClavier(e: KeyboardEvent) {
+      if (e.key === "Escape") fermerFormulaire();
+    }
+    window.addEventListener("keydown", auClavier);
+    return () => window.removeEventListener("keydown", auClavier);
+  }, [ouvert]);
+
   /* Le rattachement ne survit pas à une modification du nom : laisser
      l'identifiant en place attribuerait la commande à la fiche précédente
      alors que l'écran affiche un autre nom. */
@@ -287,51 +306,55 @@ export default function VentesPage() {
       )}
 
       {ouvert && (
-        <form className="panneau" onSubmit={envoyer}>
-          <header className="panneau-tete">
-            <h2>{t("ve.nouvelleCommande")}</h2>
-            <span className="panneau-note">{t("ve.coutExplication")}</span>
-          </header>
+        /* La saisie en fenetre, comme la demande de cotation. Au fil de la
+           page elle repoussait la liste des commandes vers le bas et laissait
+           croire qu on pouvait travailler a cote, alors qu on recopie un
+           document et qu une recopie interrompue se reprend mal. */
+        <div className="modal-backdrop" onClick={fermerFormulaire} role="presentation">
+          <form
+            className="modal modal-forme vente-fenetre"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={envoyer}
+            role="dialog"
+            aria-modal
+            aria-label={t("ve.nouvelleCommande")}
+          >
+            <header className="modal-forme-tete">
+              <div>
+                <h3>{t("ve.nouvelleCommande")}</h3>
+                <p className="modal-sub">{t("ve.coutExplication")}</p>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={fermerFormulaire}
+                aria-label={t("commun.fermer")}
+              >
+                <IconClose size={18} />
+              </button>
+            </header>
 
-          {/* 1. Quel document ------------------------------------------- */}
+            <div className="modal-forme-corps">
+          {/* 1. Pour qui ------------------------------------------------ */}
           <section className="bloc-saisie">
             <div className="steps">
               <span className="step-num">1</span>
-              <div className="bloc-titre">{t("ve.etapeDocument")}</div>
+              <div className="bloc-titre">{t("ve.etapeClient")}</div>
             </div>
 
-            <div className="form-grid">
-              <div className="field">
-                <label htmlFor="vente-reference">{t("ve.reference")}</label>
-                <input
-                  id="vente-reference"
-                  value={form.referenceCommande}
-                  onChange={(e) => champ("referenceCommande", e.target.value)}
-                  placeholder={t("ve.referencePlaceholder")}
-                  autoComplete="off"
-                  autoFocus
-                  required
-                />
-                <div className="field-hint">{t("ve.referenceAide")}</div>
-              </div>
-              <div className="field">
-                <label htmlFor="vente-date">{t("ve.dateVente")}</label>
-                <input
-                  id="vente-date"
-                  type="date"
-                  value={form.dateVente}
-                  // Pas de commande datée demain : elle gonflerait le mois en cours.
-                  max={aujourdhui()}
-                  onChange={(e) => champ("dateVente", e.target.value)}
-                  required
-                />
-                <div className="field-hint">{t("ve.dateAide")}</div>
-              </div>
-            </div>
-
+            {/* Le client ouvre la saisie, avant la reference du document :
+                une vente se raconte par qui l a achetee. Le nom se complete
+                des deux premieres lettres, ce qui rattache la commande a une
+                fiche existante au lieu d en creer une seconde mal
+                orthographiee. */}
             <div className="field">
               <label htmlFor="vente-client">{t("ve.client")}</label>
-              <ChampClient valeur={form.clientNom} onChange={saisirNom} onChoisir={retenirClient} />
+              <ChampClient
+                valeur={form.clientNom}
+                onChange={saisirNom}
+                onChoisir={retenirClient}
+                autoFocus
+              />
               <div className={`field-hint${clientNouveau ? " hint-nouveau" : ""}`}>
                 {form.clientId ? t("ve.clientRattache") : clientNouveau ? t("ve.clientCree") : t("ve.clientAide")}
               </div>
@@ -366,7 +389,7 @@ export default function VentesPage() {
             )}
           </section>
 
-          {/* 2. Les lignes ---------------------------------------------- */}
+          {/* 2. Ce qui a ete commande ----------------------------------- */}
           <section className="bloc-saisie">
             <div className="steps">
               <span className="step-num">2</span>
@@ -477,37 +500,71 @@ export default function VentesPage() {
             </button>
           </section>
 
-          <div className="barre-vente">
-            <div className="barre-chiffres">
-              <div className="barre-case">
-                <span className="barre-label">{t("ve.totalCommande")}</span>
-                <strong className="barre-valeur">{totalCommande > 0 ? montant(totalCommande) : "—"}</strong>
-              </div>
-              <div className="barre-case">
-                <span className="barre-label">{t("ve.nLignes", { n: nombre(form.lignes.length) })}</span>
-                <strong className="barre-valeur">{form.referenceCommande.trim() || "—"}</strong>
-              </div>
+          {/* 3. Le document d origine ----------------------------------- */}
+          <section className="bloc-saisie">
+            <div className="steps">
+              <span className="step-num">3</span>
+              <div className="bloc-titre">{t("ve.etapeDocument")}</div>
             </div>
 
-            <div className="form-actions" style={{ margin: 0 }}>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => {
-                  setOuvert(false);
-                  setForm({ ...VIDE, lignes: [{ ...LIGNE_VIDE }] });
-                }}
-              >
-                <IconClose size={15} />
-                {t("commun.annuler")}
-              </button>
-              <button className="btn btn-primary" type="submit" disabled={envoi || !complet}>
-                <IconCheck size={16} />
-                {envoi ? t("ag.ajoutEnCours") : t("commun.enregistrer")}
-              </button>
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="vente-reference">{t("ve.reference")}</label>
+                <input
+                  id="vente-reference"
+                  value={form.referenceCommande}
+                  onChange={(e) => champ("referenceCommande", e.target.value)}
+                  placeholder={t("ve.referencePlaceholder")}
+                  autoComplete="off"
+                  required
+                />
+                <div className="field-hint">{t("ve.referenceAide")}</div>
+              </div>
+              <div className="field">
+                <label htmlFor="vente-date">{t("ve.dateVente")}</label>
+                <input
+                  id="vente-date"
+                  type="date"
+                  value={form.dateVente}
+                  // Pas de commande datée demain : elle gonflerait le mois en cours.
+                  max={aujourdhui()}
+                  onChange={(e) => champ("dateVente", e.target.value)}
+                  required
+                />
+                <div className="field-hint">{t("ve.dateAide")}</div>
+              </div>
             </div>
-          </div>
-        </form>
+          </section>
+            </div>
+
+            <div className="modal-forme-pied vente-pied">
+              {/* Le total dans le pied fixe : il bouge a chaque ligne saisie
+                  et c est le chiffre qu on relit avant de valider. Au bas du
+                  corps, il disparaissait des que la commande depassait un
+                  ecran, c est-a-dire des la deuxieme ligne. */}
+              <div className="vente-total">
+                <span className="barre-label">{t("ve.totalCommande")}</span>
+                <strong className="barre-valeur">
+                  {totalCommande > 0 ? montant(totalCommande) : "—"}
+                </strong>
+                <span className="vente-total-note">
+                  {t("ve.nLignes", { n: nombre(form.lignes.length) })}
+                </span>
+              </div>
+
+              <div className="form-actions" style={{ margin: 0 }}>
+                <button type="button" className="btn btn-ghost" onClick={fermerFormulaire}>
+                  <IconClose size={15} />
+                  {t("commun.annuler")}
+                </button>
+                <button className="btn btn-primary" type="submit" disabled={envoi || !complet}>
+                  <IconCheck size={16} />
+                  {envoi ? t("ag.ajoutEnCours") : t("commun.enregistrer")}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
       )}
 
       <section className="panneau">
