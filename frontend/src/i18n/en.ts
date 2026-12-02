@@ -819,9 +819,7 @@ export const en: Record<keyof typeof fr, string> = {
 
   "ve.client": "Client",
   "ve.clientPlaceholder": "Start typing the client's name",
-  "ve.clientAide": "Clients in your portfolio are suggested from two characters on",
-  "ve.clientRattache": "Linked to an existing record",
-  "ve.clientCree": "No record under that name: one will be created and join your portfolio",
+  "ve.clientCree": "New client: a record will be created",
   "ve.recherche": "Searching…",
   "ve.sansDetail": "Country and sector not filled in",
 
@@ -831,17 +829,15 @@ export const en: Record<keyof typeof fr, string> = {
 
   "ve.pays": "Client's country",
   "ve.paysPlaceholder": "Cameroon",
-  "ve.paysAide": "Used for the revenue breakdown by country",
   "ve.secteur": "Sector",
   "ve.secteurPlaceholder": "Banking, telecoms, government…",
-  "ve.secteurAide": "Used for the revenue breakdown by sector",
 
   "ve.quantite": "Quantity",
   "ve.prixAchat": "Unit cost price",
   "ve.prixAchatAide": "What it cost you, excluding tax",
-  "ve.prixVente": "Unit selling price",
+  "ve.prixVente": "Unit price",
   "ve.prixVenteAide": "What the client pays, excluding tax",
-  "ve.dateVente": "Date of sale",
+  "ve.dateVente": "Date",
 
   "ve.apercuMontant": "Total amount",
   "ve.apercuBenefice": "Profit",
@@ -860,10 +856,8 @@ export const en: Record<keyof typeof fr, string> = {
   "ve.confirmerSuppression": "Cancel the sale recorded for {client}?",
   "ve.verrouillee": "Settled",
   "ve.verrouilleeAide": "The commission has been paid: this sale can no longer be cancelled, speak to your manager.",
-  "ve.etapeClient": "Who did you sell to?",
   "ve.etapeProduit": "What did you sell?",
   "ve.etapePrix": "At what price, and when?",
-  "ve.dateAide": "Today by default, never a future date",
   "co.commissionsNoteDefaut": "{n} sales settled out of {total}, {materiel}% hardware and {service}% service",
 
   /* ------------------------------------------------ Creating a client record */
@@ -1245,9 +1239,8 @@ export const en: Record<keyof typeof fr, string> = {
   /* ------------------------------------------------- Nature of what is sold */
   "nature.MATERIEL": "Hardware",
   "nature.SERVICE": "Service",
-  "nature.aide.MATERIEL": "Equipment and supplies resold as is",
-  "nature.aide.SERVICE": "Services, licences, subscriptions, development",
   "ve.nature": "Nature of the sale",
+  "ve.natureCourt": "Nature",
   "ve.tauxCommission": "{taux}% commission",
   "cm.baremeTitre": "Rate card",
   "cm.baremeNegocie": "Rate negotiated for your account, it replaces the house rate card.",
@@ -1308,11 +1301,8 @@ export const en: Record<keyof typeof fr, string> = {
   "ve.commandesTitre": "Your orders",
   "ve.nouvelleCommande": "Record an order",
   "ve.modifierCommande": "Order",
-  "ve.reference": "Document reference",
+  "ve.reference": "Zoho reference",
   "ve.referencePlaceholder": "Accepted quote or invoice number",
-  "ve.referenceAide": "As it appears in Zoho. It is what links this order to its original.",
-  "ve.etapeDocument": "Which document",
-  "ve.etapeLignes": "What was ordered",
   "ve.ajouterLigne": "Add a line",
   "ve.retirerLigne": "Remove this line",
   "ve.ligneN": "Line {n}",
@@ -1320,7 +1310,6 @@ export const en: Record<keyof typeof fr, string> = {
   "ve.nLignes": "{n} line(s)",
   "ve.commandeEnregistree": "Order {reference} recorded, {montant}.",
   "ve.commandeEnregistreeAvecClient": "Order {reference} recorded, {montant}. The record for {client} was created.",
-  "ve.coutExplication": "The purchase price is not asked for here: your commission is worked out on the selling price. Management fills in the cost afterwards, and the margin appears then.",
   "ve.enAttenteDeCoutUne": "One of your lines is waiting for its purchase price",
   "ve.enAttenteDeCout": "{n} of your lines are waiting for their purchase price",
   "ve.enAttenteDeCoutAide": "Their revenue and your commissions are counted, only their margin is still to be established.",

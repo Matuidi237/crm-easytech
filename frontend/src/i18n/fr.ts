@@ -821,9 +821,7 @@ export const fr = {
 
   "ve.client": "Client",
   "ve.clientPlaceholder": "Commencez à taper le nom du client",
-  "ve.clientAide": "Les clients de votre portefeuille sont proposés dès deux caractères",
-  "ve.clientRattache": "Rattachée à une fiche existante",
-  "ve.clientCree": "Aucune fiche de ce nom : elle sera créée et rejoindra votre portefeuille",
+  "ve.clientCree": "Nouveau client : sa fiche sera créée",
   "ve.recherche": "Recherche…",
   "ve.sansDetail": "Pays et secteur non renseignés",
 
@@ -833,17 +831,15 @@ export const fr = {
 
   "ve.pays": "Pays du client",
   "ve.paysPlaceholder": "Cameroun",
-  "ve.paysAide": "Sert à la répartition du chiffre d'affaires par pays",
   "ve.secteur": "Secteur d'activité",
   "ve.secteurPlaceholder": "Banque, télécoms, administration…",
-  "ve.secteurAide": "Sert à la répartition du chiffre d'affaires par secteur",
 
   "ve.quantite": "Quantité",
   "ve.prixAchat": "Prix d'achat unitaire",
   "ve.prixAchatAide": "Ce qu'il vous a coûté, hors taxes",
-  "ve.prixVente": "Prix de vente unitaire",
+  "ve.prixVente": "Prix unitaire",
   "ve.prixVenteAide": "Ce que le client paie, hors taxes",
-  "ve.dateVente": "Date de la vente",
+  "ve.dateVente": "Date",
 
   "ve.apercuMontant": "Montant total",
   "ve.apercuBenefice": "Bénéfice",
@@ -862,10 +858,8 @@ export const fr = {
   "ve.confirmerSuppression": "Annuler la vente enregistrée pour {client} ?",
   "ve.verrouillee": "Réglée",
   "ve.verrouilleeAide": "La commission a été versée : cette vente ne peut plus être annulée, voyez avec votre responsable.",
-  "ve.etapeClient": "À qui avez-vous vendu ?",
   "ve.etapeProduit": "Qu'avez-vous vendu ?",
   "ve.etapePrix": "À quel prix, et quand ?",
-  "ve.dateAide": "Par défaut aujourd'hui, jamais une date à venir",
   "co.commissionsNoteDefaut": "{n} ventes réglées sur {total}, barème {materiel}% matériel et {service}% service",
 
   /* ------------------------------------------- Creation d'une fiche client */
@@ -1247,9 +1241,8 @@ export const fr = {
   /* ------------------------------------------- Nature de ce qui est vendu */
   "nature.MATERIEL": "Matériel",
   "nature.SERVICE": "Service",
-  "nature.aide.MATERIEL": "Équipements et consommables revendus en l'état",
-  "nature.aide.SERVICE": "Prestations, licences, abonnements, développement",
   "ve.nature": "Nature de la vente",
+  "ve.natureCourt": "Nature",
   "ve.tauxCommission": "{taux}% de commission",
   "cm.baremeTitre": "Barème",
   "cm.baremeNegocie": "Taux négocié pour votre compte, il remplace le barème maison.",
@@ -1310,11 +1303,8 @@ export const fr = {
   "ve.commandesTitre": "Vos commandes",
   "ve.nouvelleCommande": "Enregistrer une commande",
   "ve.modifierCommande": "Commande",
-  "ve.reference": "Référence du document",
+  "ve.reference": "Référence Zoho",
   "ve.referencePlaceholder": "Numéro du devis validé ou de la facture",
-  "ve.referenceAide": "Telle qu'elle figure dans Zoho. C'est elle qui relie cette commande à son original.",
-  "ve.etapeDocument": "Quel document",
-  "ve.etapeLignes": "Ce qui a été commandé",
   "ve.ajouterLigne": "Ajouter une ligne",
   "ve.retirerLigne": "Retirer cette ligne",
   "ve.ligneN": "Ligne {n}",
@@ -1322,7 +1312,6 @@ export const fr = {
   "ve.nLignes": "{n} ligne(s)",
   "ve.commandeEnregistree": "Commande {reference} enregistrée, {montant}.",
   "ve.commandeEnregistreeAvecClient": "Commande {reference} enregistrée, {montant}. La fiche de {client} a été créée.",
-  "ve.coutExplication": "Le prix d'achat n'est pas demandé ici : votre commission se calcule sur le prix de vente. La direction renseigne le coût ensuite, et la marge apparaît à ce moment-là.",
   "ve.enAttenteDeCoutUne": "Une de vos lignes attend son prix d'achat",
   "ve.enAttenteDeCout": "{n} de vos lignes attendent leur prix d'achat",
   "ve.enAttenteDeCoutAide": "Leur chiffre d'affaires et vos commissions sont comptés, seule leur marge reste à établir.",

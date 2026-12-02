@@ -322,7 +322,6 @@ export default function VentesPage() {
             <header className="modal-forme-tete">
               <div>
                 <h3>{t("ve.nouvelleCommande")}</h3>
-                <p className="modal-sub">{t("ve.coutExplication")}</p>
               </div>
               <button
                 type="button"
@@ -335,18 +334,11 @@ export default function VentesPage() {
             </header>
 
             <div className="modal-forme-corps">
-          {/* 1. Pour qui ------------------------------------------------ */}
+          {/* L en-tete du document : a qui, sous quelle reference, quand.
+              Sans numero d etape ni phrase d explication : trois champs
+              nommes se remplissent sans qu on les commente, et une aide sous
+              chacun d eux finit par n etre plus lue nulle part. */}
           <section className="bloc-saisie">
-            <div className="steps">
-              <span className="step-num">1</span>
-              <div className="bloc-titre">{t("ve.etapeClient")}</div>
-            </div>
-
-            {/* Le client ouvre la saisie, avant la reference du document :
-                une vente se raconte par qui l a achetee. Le nom se complete
-                des deux premieres lettres, ce qui rattache la commande a une
-                fiche existante au lieu d en creer une seconde mal
-                orthographiee. */}
             <div className="field">
               <label htmlFor="vente-client">{t("ve.client")}</label>
               <ChampClient
@@ -355,9 +347,9 @@ export default function VentesPage() {
                 onChoisir={retenirClient}
                 autoFocus
               />
-              <div className={`field-hint${clientNouveau ? " hint-nouveau" : ""}`}>
-                {form.clientId ? t("ve.clientRattache") : clientNouveau ? t("ve.clientCree") : t("ve.clientAide")}
-              </div>
+              {/* La seule mention conservee : creer une fiche client est une
+                  consequence que personne ne doit decouvrir apres coup. */}
+              {clientNouveau && <div className="field-hint hint-nouveau">{t("ve.clientCree")}</div>}
             </div>
 
             {/* Pays et secteur ne s'affichent que pour une fiche à créer : sur
@@ -373,7 +365,6 @@ export default function VentesPage() {
                     onChange={(e) => champ("pays", e.target.value)}
                     placeholder={t("ve.paysPlaceholder")}
                   />
-                  <div className="field-hint">{t("ve.paysAide")}</div>
                 </div>
                 <div className="field">
                   <label htmlFor="vente-secteur">{t("ve.secteur")}</label>
@@ -383,24 +374,46 @@ export default function VentesPage() {
                     onChange={(e) => champ("secteurActivite", e.target.value)}
                     placeholder={t("ve.secteurPlaceholder")}
                   />
-                  <div className="field-hint">{t("ve.secteurAide")}</div>
                 </div>
               </div>
             )}
+
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="vente-reference">{t("ve.reference")}</label>
+                <input
+                  id="vente-reference"
+                  value={form.referenceCommande}
+                  onChange={(e) => champ("referenceCommande", e.target.value)}
+                  placeholder={t("ve.referencePlaceholder")}
+                  autoComplete="off"
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="vente-date">{t("ve.dateVente")}</label>
+                <input
+                  id="vente-date"
+                  type="date"
+                  value={form.dateVente}
+                  // Pas de commande datée demain : elle gonflerait le mois en cours.
+                  max={aujourdhui()}
+                  onChange={(e) => champ("dateVente", e.target.value)}
+                  required
+                />
+              </div>
+            </div>
           </section>
 
-          {/* 2. Ce qui a ete commande ----------------------------------- */}
           <section className="bloc-saisie">
-            <div className="steps">
-              <span className="step-num">2</span>
-              <div className="bloc-titre">{t("ve.etapeLignes")}</div>
-            </div>
-
             {form.lignes.map((l, i) => (
               <div className="ligne-commande" key={i}>
-                <div className="ligne-tete">
-                  <span className="ligne-num">{t("ve.ligneN", { n: nombre(i + 1) })}</span>
-                  {form.lignes.length > 1 && (
+                {/* Le numero n apparait qu a partir de la deuxieme ligne :
+                    « Ligne 1 » au-dessus d une commande qui n en compte
+                    qu une ne numerote rien. */}
+                {form.lignes.length > 1 && (
+                  <div className="ligne-tete">
+                    <span className="ligne-num">{t("ve.ligneN", { n: nombre(i + 1) })}</span>
                     <button
                       type="button"
                       className="icon-btn"
@@ -410,8 +423,8 @@ export default function VentesPage() {
                     >
                       <IconTrash size={15} />
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
 
                 <div className="form-grid form-grid-produit">
                   <div className="field">
@@ -463,7 +476,7 @@ export default function VentesPage() {
                 {/* La nature fixe le taux de commission : elle se choisit sur
                     deux cases qui affichent leur taux avant le clic. */}
                 <div className="field">
-                  <span className="label-bloc">{t("ve.nature")}</span>
+                  <span className="label-bloc">{t("ve.natureCourt")}</span>
                   <div className="choix-nature" role="radiogroup" aria-label={t("ve.nature")}>
                     {NATURES_VENTE.map((n) => (
                       <button
@@ -475,7 +488,9 @@ export default function VentesPage() {
                         onClick={() => majLigne(i, { nature: n })}
                       >
                         <span className="carte-choix-nom">{t(`nature.${n}` as "nature.MATERIEL")}</span>
-                        <span className="carte-choix-note">{t(`nature.aide.${n}` as "nature.aide.MATERIEL")}</span>
+                        {/* Le taux suffit a departager les deux : « Materiel »
+                            et « Service » se comprennent sans definition, et
+                            c est le pourcentage qu on verifie. */}
                         <span className="carte-choix-taux">
                           {t("ve.tauxCommission", {
                             taux: nombre(
@@ -500,41 +515,6 @@ export default function VentesPage() {
             </button>
           </section>
 
-          {/* 3. Le document d origine ----------------------------------- */}
-          <section className="bloc-saisie">
-            <div className="steps">
-              <span className="step-num">3</span>
-              <div className="bloc-titre">{t("ve.etapeDocument")}</div>
-            </div>
-
-            <div className="form-grid">
-              <div className="field">
-                <label htmlFor="vente-reference">{t("ve.reference")}</label>
-                <input
-                  id="vente-reference"
-                  value={form.referenceCommande}
-                  onChange={(e) => champ("referenceCommande", e.target.value)}
-                  placeholder={t("ve.referencePlaceholder")}
-                  autoComplete="off"
-                  required
-                />
-                <div className="field-hint">{t("ve.referenceAide")}</div>
-              </div>
-              <div className="field">
-                <label htmlFor="vente-date">{t("ve.dateVente")}</label>
-                <input
-                  id="vente-date"
-                  type="date"
-                  value={form.dateVente}
-                  // Pas de commande datée demain : elle gonflerait le mois en cours.
-                  max={aujourdhui()}
-                  onChange={(e) => champ("dateVente", e.target.value)}
-                  required
-                />
-                <div className="field-hint">{t("ve.dateAide")}</div>
-              </div>
-            </div>
-          </section>
             </div>
 
             <div className="modal-forme-pied vente-pied">
