@@ -565,9 +565,13 @@ button {
 }
 
 .content {
+  /* L ecart entre deux blocs de page, nomme pour qu un bloc qui veut se
+     coller au precedent puisse l annuler exactement au lieu de deviner. */
+  --ecart-contenu: 20px;
+
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--ecart-contenu);
   padding-bottom: 8px;
 }
 
@@ -8392,12 +8396,24 @@ td.col-actions {
 /* La ligne de qualite, sous les compteurs. Discrete a dessein : delai moyen
    et respect de la promesse se lisent une fois par semaine, pas a chaque
    ouverture de la page. */
+/* La ligne de qualite commente les trois encarts qui la precedent : elle dit
+   combien de temps ont pris les demandes qu ils comptent. Separee d eux par
+   un blanc, elle se lisait comme un bloc sans rapport, pose la par hasard.
+   Collee, elle en devient le pied.
+
+   La page est une colonne a ecart fixe : annuler les marges ne suffisait pas,
+   c est l ecart de la colonne lui-meme qu il faut reprendre. */
+.encarts:has(+ .cot-qualite),
+.stat-grid:has(+ .cot-qualite) {
+  margin-bottom: calc(-1 * var(--ecart-contenu, 20px));
+}
+
 .cot-qualite {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  margin: 14px 0 0;
+  margin: 0;
   padding: 11px 14px;
   background: var(--surface-2);
   border: 1px solid var(--border);

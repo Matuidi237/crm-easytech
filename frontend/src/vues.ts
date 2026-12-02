@@ -84,6 +84,9 @@ const NAV_RESPONSABLE: EntreeNav[] = [
      « cotations.superviser », qu'il n'a pas, et l'onglet disparaissait de sa
      barre alors que la mise en service repose sur trois onglets. */
   { to: "/cotations", cle: "nav.cotations", icone: "quote" },
+  /* Le responsable commercial porte lui aussi un portefeuille : il enregistre
+     ses propres commandes. */
+  { to: "/ventes", cle: "nav.ventes", icone: "coins" },
 ];
 
 /**
@@ -109,6 +112,12 @@ const NAV_COMMERCIAL: EntreeNav[] = [
      que le commercial vient y chercher le reste du temps est l'état de sa
      file, pas un écran qu'il ouvre tous les matins. */
   { to: "/cotations", cle: "nav.cotations", icone: "quote" },
+  /* Les ventes en propre entrée de menu, et non plus seulement au clic sur un
+     indicateur. Rien n'alimente le système tant qu'une commande validée n'y
+     est pas recopiée : chiffre d'affaires, objectifs, classements et
+     commissions descendent tous de cette saisie. Un écran dont tout dépend ne
+     s'atteint pas par un détour. */
+  { to: "/ventes", cle: "nav.ventes", icone: "coins" },
   { to: "/planning", cle: "nav.calendrier", icone: "calendar" },
 ];
 
@@ -129,8 +138,11 @@ const NAV_COMMERCIAL: EntreeNav[] = [
  */
 const MENU_RESTREINT = true;
 
-/** Les chemins conservés pendant la mise en service. */
-const ONGLETS_OUVERTS = ["/", "/clients", "/cotations"];
+/* Quatre onglets depuis décembre 2026, et non plus trois : sans l'écran des
+   ventes, aucune donnée n'entre dans le système. Les trois autres se lisent,
+   celui-ci alimente, et un outil de gestion qu'on ne peut qu'ouvrir en
+   lecture ne sert à rien le temps que la saisie arrive. */
+const ONGLETS_OUVERTS = ["/", "/clients", "/cotations", "/ventes"];
 
 export function navDe(role: Role | undefined): EntreeNav[] {
   const complete = navComplete(role);
