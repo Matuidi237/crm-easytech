@@ -8883,8 +8883,8 @@ button.encart:focus-visible {
 .encart-bandeau {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 13px 18px;
+  gap: 8px;
+  padding: 9px 14px;
   background: var(--encart-fond);
   color: var(--encart-ton);
   border-bottom: 1px solid var(--border);
@@ -8894,11 +8894,11 @@ button.encart:focus-visible {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 16px 18px 17px;
+  padding: 12px 14px 13px;
 }
 
 .encart-label {
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 600;
   letter-spacing: 0.01em;
 }
@@ -8906,7 +8906,7 @@ button.encart:focus-visible {
 /* Chiffres tabulaires : sans eux, trois compteurs cote a cote ne s alignent
    pas d un encart a l autre et la rangee parait de travers. */
 .encart-valeur {
-  font-size: 34px;
+  font-size: 28px;
   line-height: 1.05;
   font-weight: 650;
   letter-spacing: -0.015em;
@@ -8915,7 +8915,7 @@ button.encart:focus-visible {
 }
 
 .encart-valeur[data-long="true"] {
-  font-size: 27px;
+  font-size: 23px;
   white-space: nowrap;
 }
 
@@ -8926,7 +8926,12 @@ button.encart:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 10px;
+  margin-top: 8px;
+}
+
+/* Sans chiffre au-dessus, le pied n'a rien dont s'ecarter. */
+.encart-pied[data-seul="true"] {
+  margin-top: 0;
 }
 
 .encart-note {
@@ -9292,6 +9297,15 @@ button.encart:hover .encart-invite {
   margin-top: 10px;
   padding-top: 9px;
   border-top: 1px solid var(--border);
+}
+
+/* Quand le classement EST la carte, il n'a rien a separer de ce qui precede :
+   le filet et le retrait le detacheraient d'un corps vide. */
+.encart-rang-seul {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+  gap: 5px;
 }
 
 .encart-rang-ligne {

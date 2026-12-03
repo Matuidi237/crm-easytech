@@ -1361,6 +1361,7 @@ directionRouter.get("/pilotage-commercial", async (req, res) => {
       where: perimetre ?? undefined,
       select: {
         vendeurId: true,
+        produit: true,
         prixVente: true,
         prixAchat: true,
         quantite: true,
@@ -1440,6 +1441,12 @@ directionRouter.get("/pilotage-commercial", async (req, res) => {
   const lignes = membres.map((m) => {
     const siennes = ventesAnnee.filter((v) => v.vendeurId === m.id);
     const ca = Math.round(caDe(siennes));
+    /* Le bénéfice ne porte que sur les ventes dont le prix d'achat est connu.
+       Compter les autres pour zéro les ferait passer pour des ventes sans
+       marge, ce qui n'est pas la même chose que des ventes pas encore
+       chiffrées : « nbSansCout » dit de combien le classement est incertain. */
+    const marges = siennes.map(margeDe);
+    const benefice = Math.round(marges.reduce<number>((s, m) => s + (m ?? 0), 0));
     const cible = cibleDe(m);
     const derniereVente = ventesEquipe
       .filter((v) => v.vendeurId === m.id)
@@ -1449,6 +1456,8 @@ directionRouter.get("/pilotage-commercial", async (req, res) => {
       nomComplet: m.nomComplet,
       pays: m.pays,
       chiffreAffaires: ca,
+      benefice,
+      nbSansCout: marges.filter((x) => x === null).length,
       cible,
       /* Null quand aucune cible n'est posée : zéro pour cent se lirait comme
          un échec alors que c'est l'objectif qui manque, et c'est une action
@@ -1543,6 +1552,42 @@ directionRouter.get("/pilotage-commercial", async (req, res) => {
   const tete = classementClients.slice(0, TETE);
   const caTete = tete.reduce((s, c) => s + c.ca, 0);
 
+  /* Ce qui rapporte, par produit et par service.
+
+     Classé au bénéfice et non au chiffre d'affaires : un produit qui sort en
+     volume à faible marge occupe l'équipe sans nourrir le résultat, et c'est
+     exactement ce qu'un classement au chiffre ne montre pas. Les lignes dont
+     le prix d'achat manque n'entrent pas dans le cumul ; « nbSansCout » dit
+     combien de ventes restent hors du compte, faute de quoi un produit encore
+     à chiffrer paraîtrait sans intérêt. */
+  const parProduit = new Map<
+    string,
+    { produit: string; benefice: number; ca: number; nbVentes: number; nbSansCout: number }
+  >();
+  for (const v of ventesAnnee) {
+    const cle = v.produit.trim().toLowerCase();
+    if (cle === "") continue;
+    const acc = parProduit.get(cle) ?? {
+      produit: v.produit.trim(),
+      benefice: 0,
+      ca: 0,
+      nbVentes: 0,
+      nbSansCout: 0,
+    };
+    const marge = margeDe(v);
+    acc.ca += montantDe(v);
+    acc.nbVentes += 1;
+    if (marge === null) acc.nbSansCout += 1;
+    else acc.benefice += marge;
+    parProduit.set(cle, acc);
+  }
+
+  const classementProduits = [...parProduit.values()]
+    .map((p) => ({ ...p, benefice: Math.round(p.benefice), ca: Math.round(p.ca) }))
+    .sort((a, b) => b.benefice - a.benefice || a.produit.localeCompare(b.produit));
+
+  const beneficeTotal = classementProduits.reduce((s, p) => s + p.benefice, 0);
+
   res.json({
     objectif: {
       annee: anneeEnCours.debut.getFullYear(),
@@ -1605,6 +1650,21 @@ directionRouter.get("/pilotage-commercial", async (req, res) => {
         pays: c.pays,
         ca: c.ca,
         partPct: caAnnee > 0 ? Math.round((c.ca / caAnnee) * 1000) / 10 : 0,
+      })),
+    },
+    produits: {
+      beneficeTotal,
+      nbProduits: classementProduits.length,
+      /* Dix et non trois : l'encart n'en montre que trois, mais la fenêtre
+         qu'il ouvre en montre davantage, et deux appels pour la même question
+         se désynchronisent toujours. */
+      tete: classementProduits.slice(0, 10).map((p) => ({
+        produit: p.produit,
+        benefice: p.benefice,
+        ca: p.ca,
+        nbVentes: p.nbVentes,
+        nbSansCout: p.nbSansCout,
+        partPct: beneficeTotal > 0 ? Math.round((p.benefice / beneficeTotal) * 1000) / 10 : 0,
       })),
     },
     parPays: [...parPays.entries()]

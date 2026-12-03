@@ -18,7 +18,7 @@ const ALERTES = ["sansObjectif", "sousTrajectoire", "silencieux"] as const;
 type Alerte = (typeof ALERTES)[number];
 
 /** Ce qu'une fenêtre peut détailler depuis un encart. */
-type Fenetre = "portefeuille" | "concentration";
+type Fenetre = "portefeuille" | "produits";
 
 /**
  * Tableau de bord du responsable commercial.
@@ -143,7 +143,16 @@ export default function PilotageCommercialPage() {
     );
   }
 
-  const { objectif, mois, pipeline, alertes, portefeuille, concentration } = donnees;
+  const { objectif, mois, pipeline, alertes, portefeuille, produits } = donnees;
+
+  /* Les trois commerciaux qui rapportent le plus, benefice en main. Classe
+     ici et non au serveur : la liste complete descend deja pour le tableau,
+     et un second classement cote serveur se serait decorrele du premier au
+     premier changement de perimetre. */
+  const topVendeurs = [...donnees.commerciaux]
+    .filter((c) => c.benefice > 0)
+    .sort((a, b) => b.benefice - a.benefice)
+    .slice(0, 3);
 
   /* Dans les temps si le réalisé suit au moins le temps consommé. C'est la
      seule lecture honnête d'un taux d'avancement : 93 % au mois de mars n'est
@@ -164,9 +173,10 @@ export default function PilotageCommercialPage() {
     <>
       {entete}
 
-      {/* Trois chiffres, et deux d'entre eux s'ouvrent. Un total ne dit pas
-          où agir : le portefeuille se décompose par pays, et la concentration
-          par client. */}
+      {/* Quatre cartes : ce que l'equipe a vendu, de quel portefeuille elle
+          dispose, ce qui rapporte et qui rapporte. Les deux premieres portent
+          un chiffre, les deux dernieres un classement : un total de benefices
+          ne dit pas ou agir, trois noms oui. */}
       <Encarts
         encarts={[
           {
@@ -207,39 +217,56 @@ export default function PilotageCommercialPage() {
             apres: <span className="encart-invite">{t("rc.voirParPays")}</span>,
           },
           {
-            cle: "concentration",
-            /* Ambre dès que les vingt premiers pèsent plus de la moitié : une
-               dépendance n'est pas une faute, c'est un risque à connaître. */
-            ton: (concentration.partTetePct ?? 0) >= 50 ? "ambre" : "neutre",
-            label: t("rc.concentration"),
-            valeur:
-              concentration.partTetePct === null
-                ? t("rc.sansChiffre")
-                : `${nombre(concentration.partTetePct)}%`,
-            /* Le nombre de clients qu'il faut cumuler pour atteindre 80 % est
-               la mesure de Pareto proprement dite. L'annoncer évite de laisser
-               croire que vingt comptes font quatre cinquièmes du chiffre quand
-               il en faut davantage. */
-            note:
-              concentration.nbPourQuatreVingts === null
-                ? t("rc.sansChiffreNote")
-                : t("rc.concentrationNote", {
-                    n: nombre(concentration.nbPourQuatreVingts),
-                    total: nombre(concentration.nbClients),
-                  }),
+            cle: "produits",
+            ton: "vert",
+            label: t("rc.topProduits"),
             icone: IconAward,
-            onClick: concentration.tete.length === 0 ? undefined : () => setFenetre("concentration"),
+            /* Pas de chiffre unique : le total des benefices ne dirait pas
+               quoi pousser, et le premier de la liste redirait la ligne qui
+               suit. La carte est son classement. */
+            note: produits.tete.length === 0 ? t("rc.sansChiffreNote") : undefined,
+            onClick: produits.tete.length === 0 ? undefined : () => setFenetre("produits"),
             apres:
-              concentration.tete.length === 0 ? undefined : (
-                <span className="encart-rang">
-                  {concentration.tete.slice(0, 3).map((c, i) => (
-                    <span className="encart-rang-ligne" key={c.id}>
+              produits.tete.length === 0 ? undefined : (
+                <span className="encart-rang encart-rang-seul">
+                  {produits.tete.slice(0, 3).map((p, i) => (
+                    <span className="encart-rang-ligne" key={p.produit}>
                       <span className="encart-rang-place">{rang(i + 1)}</span>
-                      <span className="encart-rang-nom">{c.nom}</span>
-                      <span className="encart-rang-part">{nombre(c.partPct)}%</span>
+                      <span className="encart-rang-nom" title={p.produit}>
+                        {p.produit}
+                      </span>
+                      <span className="encart-rang-part" title={montant(p.benefice)}>
+                        {montantCompact(p.benefice)}
+                      </span>
                     </span>
                   ))}
-                  <span className="encart-invite">{t("rc.voirTop20")}</span>
+                  <span className="encart-invite">{t("rc.voirTopProduits")}</span>
+                </span>
+              ),
+          },
+          {
+            cle: "topVendeurs",
+            ton: "ambre",
+            label: t("rc.topVendeurs"),
+            icone: IconUsers,
+            /* Aucun clic : le classement complet est le tableau juste en
+               dessous, et ouvrir une fenetre pour y retrouver les memes noms
+               ferait croire a deux listes differentes. */
+            note: topVendeurs.length === 0 ? t("rc.sansChiffreNote") : undefined,
+            apres:
+              topVendeurs.length === 0 ? undefined : (
+                <span className="encart-rang encart-rang-seul">
+                  {topVendeurs.map((c, i) => (
+                    <span className="encart-rang-ligne" key={c.id}>
+                      <span className="encart-rang-place">{rang(i + 1)}</span>
+                      <span className="encart-rang-nom" title={c.nomComplet}>
+                        {c.nomComplet}
+                      </span>
+                      <span className="encart-rang-part" title={montant(c.benefice)}>
+                        {montantCompact(c.benefice)}
+                      </span>
+                    </span>
+                  ))}
                 </span>
               ),
           },
@@ -438,14 +465,16 @@ export default function PilotageCommercialPage() {
             <header className="modal-forme-tete">
               <div>
                 <h3 id="rc-fenetre-titre">
-                  {fenetre === "portefeuille" ? t("rc.fPortefeuilleTitre") : t("rc.fTopTitre")}
+                  {fenetre === "portefeuille"
+                    ? t("rc.fPortefeuilleTitre")
+                    : t("rc.fProduitsTitre")}
                 </h3>
                 <p className="modal-sub">
                   {fenetre === "portefeuille"
                     ? t("rc.fPortefeuilleSous", { n: nombre(portefeuille.total) })
-                    : t("rc.fTopSous", {
-                        n: nombre(concentration.tete.length),
-                        pct: nombre(concentration.partTetePct ?? 0),
+                    : t("rc.fProduitsSous", {
+                        n: nombre(produits.tete.length),
+                        total: nombre(produits.nbProduits),
                       })}
                 </p>
               </div>
@@ -468,14 +497,14 @@ export default function PilotageCommercialPage() {
                 <table className="table-nue">
                 <thead>
                   <tr>
-                    <th>{fenetre === "portefeuille" ? t("rc.colPays") : t("rc.colClient")}</th>
+                    <th>{fenetre === "portefeuille" ? t("rc.colPays") : t("rc.colProduit")}</th>
                     {fenetre === "portefeuille" ? (
                       <th className="num">{t("rc.colClients")}</th>
                     ) : (
-                      <th>{t("rc.colPays")}</th>
+                      <th className="num">{t("rc.colVentes")}</th>
                     )}
                     <th className="num">{t("rc.colCa")}</th>
-                    {fenetre === "concentration" && <th className="num">{t("rc.colPart")}</th>}
+                    {fenetre === "produits" && <th className="num">{t("rc.colBenefice")}</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -495,19 +524,31 @@ export default function PilotageCommercialPage() {
                           </td>
                         </tr>
                       ))
-                    : concentration.tete.map((c, i) => (
-                        <tr key={c.id}>
+                    : produits.tete.map((p, i) => (
+                        <tr key={p.produit}>
                           <td className="td-strong">
                             <span className="rc-place">{rang(i + 1)}</span>
-                            {c.nom}
+                            {p.produit}
                           </td>
-                          <td>
-                            {c.pays ?? <span className="muted-3">{t("rc.paysInconnu")}</span>}
+                          <td className="num">
+                            {nombre(p.nbVentes)}
+                            {/* Ce qui manque au calcul se dit a cote du
+                                nombre de ventes : un benefice etabli sur la
+                                moitie des lignes ne se lit pas comme un
+                                benefice etabli sur toutes. */}
+                            {p.nbSansCout > 0 && (
+                              <span className="muted-3" title={t("rc.sansCoutInfo")}>
+                                {" "}
+                                ({t("rc.sansCoutCourt", { n: nombre(p.nbSansCout) })})
+                              </span>
+                            )}
                           </td>
-                          <td className="num" title={montant(c.ca)}>
-                            {montantCompact(c.ca)}
+                          <td className="num" title={montant(p.ca)}>
+                            {montantCompact(p.ca)}
                           </td>
-                          <td className="num">{nombre(c.partPct)}%</td>
+                          <td className="num" title={montant(p.benefice)}>
+                            {montantCompact(p.benefice)}
+                          </td>
                         </tr>
                       ))}
                   </tbody>
@@ -515,9 +556,15 @@ export default function PilotageCommercialPage() {
               </div>
             </div>
 
+            {/* Le renvoi suit la fenetre : la liste des clients repondait a la
+                question du portefeuille, pas a celle des produits, dont la
+                suite se lit dans les commandes. */}
             <div className="modal-forme-pied">
-              <Link className="btn btn-ghost" to="/clients">
-                {t("rc.voirClients")}
+              <Link
+                className="btn btn-ghost"
+                to={fenetre === "portefeuille" ? "/clients" : "/ventes"}
+              >
+                {fenetre === "portefeuille" ? t("rc.voirClients") : t("rc.voirVentes")}
               </Link>
             </div>
           </div>

@@ -2222,11 +2222,28 @@ export type PilotageCommercial = {
     partTetePct: number | null;
     tete: { id: string; nom: string; pays: string | null; ca: number; partPct: number }[];
   };
+  /** Les produits et services classés par bénéfice dégagé sur l'année. */
+  produits: {
+    beneficeTotal: number;
+    nbProduits: number;
+    tete: {
+      produit: string;
+      benefice: number;
+      ca: number;
+      nbVentes: number;
+      /** Ventes encore sans prix d'achat : le bénéfice les ignore. */
+      nbSansCout: number;
+      partPct: number;
+    }[];
+  };
   commerciaux: {
     id: string;
     nomComplet: string;
     pays: string | null;
     chiffreAffaires: number;
+    /** Sur les seules ventes chiffrées ; « nbSansCout » dit ce qui manque. */
+    benefice: number;
+    nbSansCout: number;
     cible: number | null;
     atteintePct: number | null;
     derniereVente: string | null;
