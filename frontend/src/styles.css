@@ -10126,16 +10126,19 @@ button.encart:hover .encart-invite {
 .carte-afrique {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(230px, 300px) minmax(0, 1fr);
+  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
   align-items: center;
-  gap: 18px;
-  padding: 4px 18px 18px;
+  gap: 28px;
+  padding: 8px 26px 26px;
 }
 
+/* Depuis que la carte est seule sur le bas de l'ecran, elle en prend la
+   hauteur : c'est le dessin qu'on vient lire, et un continent de quatre cents
+   pixels au milieu d'une page vide ne se survolait pas volontiers. */
 .carte-svg {
   display: block;
   width: 100%;
-  max-width: 460px;
+  max-width: 680px;
   margin: 0 auto;
   height: auto;
 }
@@ -10263,11 +10266,11 @@ button.encart:hover .encart-invite {
 
 .carte-ligne {
   display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) auto;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  padding: 7px 9px;
+  padding: 11px 12px;
   border: none;
   border-radius: 8px;
   background: none;
@@ -10290,9 +10293,9 @@ button.encart:hover .encart-invite {
 /* La pastille reprend exactement le palier de la forme : c'est elle qui fait
    le lien entre un nom et une couleur, et qui tient lieu de legende. */
 .carte-puce {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
   border: 1px solid rgba(16, 24, 40, 0.08);
 }
 
@@ -10321,12 +10324,12 @@ button.encart:hover .encart-invite {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink);
 }
 
 .carte-ligne-ca {
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 650;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
@@ -10343,6 +10346,6 @@ button.encart:hover .encart-invite {
   }
 
   .carte-svg {
-    max-width: 340px;
+    max-width: 420px;
   }
 }

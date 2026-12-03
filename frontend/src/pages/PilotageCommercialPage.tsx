@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { PilotageCommercial, fetchPilotageCommercial } from "../api";
 import { useAuth } from "../AuthContext";
@@ -9,18 +9,7 @@ import Encarts from "../components/Encarts";
    responsable commercial les regarde. Chargés à la demande, ils sortent du
    paquet que tous les autres rôles téléchargent à l'ouverture. */
 const CarteAfrique = lazy(() => import("../components/CarteAfrique"));
-import {
-  IconAlert,
-  IconAward,
-  IconChevronDown,
-  IconClose,
-  IconTrend,
-  IconUsers,
-} from "../components/Icons";
-
-/** Les trois signaux qui appellent une action, et le filtre qu'ils posent. */
-const ALERTES = ["sansObjectif", "sousTrajectoire", "silencieux"] as const;
-type Alerte = (typeof ALERTES)[number];
+import { IconAlert, IconAward, IconClose, IconTrend, IconUsers } from "../components/Icons";
 
 /** Ce qu'une fenêtre peut détailler depuis un encart. */
 type Fenetre = "portefeuille" | "produits";
@@ -42,14 +31,9 @@ export default function PilotageCommercialPage() {
   const { utilisateur } = useAuth();
   const [donnees, setDonnees] = useState<PilotageCommercial | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
-  const [filtre, setFiltre] = useState<Alerte | "">("");
   const [fenetre, setFenetre] = useState<Fenetre | null>(null);
   const [paysSurvole, setPaysSurvole] = useState<string | null>(null);
   const navigate = useNavigate();
-  /* Les pays ouverts. Tous replies au depart : l'arbre sert a choisir ou
-     regarder, et sept lignes ouvertes d'emblee ne seraient que le tableau
-     plat d'avant avec des titres en plus. */
-  const [paysOuverts, setPaysOuverts] = useState<string[]>([]);
 
   useEffect(() => {
     fetchPilotageCommercial()
@@ -68,53 +52,6 @@ export default function PilotageCommercialPage() {
     return () => window.removeEventListener("keydown", auClavier);
   }, [fenetre]);
 
-  const commerciaux = useMemo(() => {
-    const tous = donnees?.commerciaux ?? [];
-    if (filtre === "" || !donnees) return tous;
-    const ecoule = donnees.objectif.partEcoulee;
-    if (filtre === "sansObjectif") return tous.filter((c) => c.cible === null);
-    if (filtre === "silencieux") return tous.filter((c) => c.silencieux);
-    return tous.filter((c) => c.atteintePct !== null && c.atteintePct < ecoule);
-  }, [donnees, filtre]);
-
-  /* L'arbre : un noeud par pays du commercial, ses vendeurs en dessous.
-     Groupe sur la liste filtree, pour qu'un filtre actif vide les pays qui
-     n'ont personne a montrer au lieu de les laisser ouvrir sur rien. */
-  const arbre = useMemo(() => {
-    const par = new Map<string | null, typeof commerciaux>();
-    for (const c of commerciaux) {
-      par.set(c.pays, [...(par.get(c.pays) ?? []), c]);
-    }
-    return [...par.entries()]
-      .map(([pays, membres]) => {
-        const ca = membres.reduce((s, m) => s + m.chiffreAffaires, 0);
-        /* Le taux du pays ne porte que sur les commerciaux qui ont une
-           cible. Compter le chiffre de ceux qui n'en ont pas face a une
-           cible qui les exclut gonflait le taux : le Cameroun affichait
-           199 % parce qu'un de ses deux vendeurs n'avait pas d'objectif. */
-        const avecCible = membres.filter((m) => m.cible !== null);
-        const cible = avecCible.reduce((s, m) => s + (m.cible ?? 0), 0);
-        const caMesure = avecCible.reduce((s, m) => s + m.chiffreAffaires, 0);
-        return {
-          pays,
-          membres,
-          ca,
-          cible,
-          /* Null quand aucun objectif n'est pose dans ce pays : zero pour
-             cent se lirait comme un echec collectif. */
-          atteintePct: cible > 0 ? Math.round((caMesure / cible) * 100) : null,
-          /* Dit pourquoi le taux ne couvre pas tout le monde, plutot que de
-             laisser croire qu'il porte sur le chiffre affiche a cote. */
-          sansCible: membres.length - avecCible.length,
-        };
-      })
-      /* Par chiffre decroissant, les pays sans pays renseigne en dernier :
-         ce n'est pas un marche, c'est une fiche a completer. */
-      .sort((a, b) => {
-        if ((a.pays === null) !== (b.pays === null)) return a.pays === null ? 1 : -1;
-        return b.ca - a.ca;
-      });
-  }, [commerciaux]);
 
   const entete = (
     <div className="page-head">
@@ -150,12 +87,12 @@ export default function PilotageCommercialPage() {
     );
   }
 
-  const { objectif, mois, pipeline, alertes, portefeuille, produits, carte } = donnees;
+  const { objectif, mois, pipeline, portefeuille, produits, carte } = donnees;
 
   /* Les trois commerciaux qui rapportent le plus, benefice en main. Classe
-     ici et non au serveur : la liste complete descend deja pour le tableau,
-     et un second classement cote serveur se serait decorrele du premier au
-     premier changement de perimetre. */
+     ici et non au serveur : la liste complete descend deja dans la charge
+     utile, et un second classement cote serveur se serait decorrele du
+     premier au premier changement de perimetre. */
   const topVendeurs = [...donnees.commerciaux]
     .filter((c) => c.benefice > 0)
     .sort((a, b) => b.benefice - a.benefice)
@@ -165,24 +102,6 @@ export default function PilotageCommercialPage() {
      seule lecture honnête d'un taux d'avancement : 93 % au mois de mars n'est
      pas la même nouvelle qu'en décembre. */
   const dansLesTemps = (objectif.atteintePct ?? 0) >= objectif.partEcoulee;
-
-  const signaux: { cle: Alerte; valeur: number; libelle: string }[] = [
-    {
-      cle: "sansObjectif",
-      valeur: alertes.sansObjectif,
-      libelle: t("rc.alerteSansObjectif"),
-    },
-    {
-      cle: "sousTrajectoire",
-      valeur: alertes.sousTrajectoire,
-      libelle: t("rc.alerteSousTrajectoire"),
-    },
-    {
-      cle: "silencieux",
-      valeur: alertes.silencieux,
-      libelle: t("rc.alerteSilencieux"),
-    },
-  ];
 
   return (
     <>
@@ -368,161 +287,6 @@ export default function PilotageCommercialPage() {
             )}
           />
         </Suspense>
-      </div>
-
-      <div className="table-card">
-        <div className="card-head">
-          <div>
-            <div className="card-title">{t("rc.equipeTitre")}</div>
-            <div className="card-sub">{t("rc.equipeSousTitre")}</div>
-          </div>
-        </div>
-
-        {/* Les trois signaux filtrent la liste, et vivent donc avec elle :
-            en tete de page ils auraient dispute la place aux trois chiffres
-            que le responsable vient lire en premier. */}
-        <div className="rc-signaux">
-          {signaux.map((s) => (
-            <button
-              type="button"
-              key={s.cle}
-              className={`rc-signal${filtre === s.cle ? " actif" : ""}${s.valeur === 0 ? " calme" : ""}`}
-              aria-pressed={filtre === s.cle}
-              disabled={s.valeur === 0}
-              onClick={() => setFiltre(filtre === s.cle ? "" : s.cle)}
-            >
-              <span className="rc-signal-valeur">{nombre(s.valeur)}</span>
-              {s.libelle}
-            </button>
-          ))}
-          {filtre !== "" && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFiltre("")}>
-              {t("rc.retirerFiltre")}
-            </button>
-          )}
-        </div>
-
-        {/* L'arbre. Un pays se deplie sur ses commerciaux, un commercial
-            mene a sa fiche. Trois niveaux et pas davantage : au-dela, on ne
-            sait plus ou l'on est en revenant d'un ecran de detail. */}
-        <div className="arbre">
-          {arbre.length === 0 ? (
-            <p className="suivi-vide">{t("rc.arbreVide")}</p>
-          ) : (
-            arbre.map((n) => {
-              const cle = n.pays ?? "";
-              const ouvert = paysOuverts.includes(cle);
-              return (
-                <div className={`arbre-pays${ouvert ? " ouvert" : ""}`} key={cle}>
-                  <button
-                    type="button"
-                    className="arbre-tete"
-                    aria-expanded={ouvert}
-                    onClick={() =>
-                      setPaysOuverts(
-                        ouvert ? paysOuverts.filter((p) => p !== cle) : [...paysOuverts, cle],
-                      )
-                    }
-                  >
-                    <span className="arbre-chevron">
-                      <IconChevronDown size={16} />
-                    </span>
-                    <span className="arbre-nom">{n.pays ?? t("rc.paysInconnu")}</span>
-                    <span className="arbre-effectif">
-                      {n.membres.length === 1
-                        ? t("rc.unCommercial")
-                        : t("rc.nCommerciaux", { n: nombre(n.membres.length) })}
-                      {n.sansCible > 0 && (
-                        <span className="arbre-sans-cible">
-                          {t("rc.dontSansCible", { n: nombre(n.sansCible) })}
-                        </span>
-                      )}
-                    </span>
-                    <span className="arbre-ca" title={montant(n.ca)}>
-                      {montantCompact(n.ca)}
-                    </span>
-                    {/* L'atteinte du pays, teintee comme celle d'un
-                        commercial : c'est la meme mesure a un etage pres. */}
-                    <span
-                      className={`arbre-taux${
-                        n.atteintePct !== null && n.atteintePct < objectif.partEcoulee
-                          ? " en-retrait"
-                          : ""
-                      }`}
-                    >
-                      {n.atteintePct === null ? "-" : `${nombre(n.atteintePct)}%`}
-                    </span>
-                  </button>
-
-                  {ouvert && (
-                    <div className="table-scroll">
-                      <table className="table-nue arbre-table">
-                        <thead>
-                          <tr>
-                            <th>{t("rc.colCommercial")}</th>
-                            <th className="num">{t("rc.colCa")}</th>
-                            <th className="num">{t("rc.colObjectif")}</th>
-                            <th className="num">{t("rc.colAtteinte")}</th>
-                            <th>{t("rc.colDerniereVente")}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {n.membres.map((c) => (
-                            <tr key={c.id}>
-                              <td className="td-strong td-main" data-label={t("rc.colCommercial")}>
-                                {/* La fiche porte ses metriques, son agenda,
-                                    ses cotations et son portefeuille. */}
-                                <Link className="cp-lien" to={`/equipes/commerciale/${c.id}`}>
-                                  {c.nomComplet}
-                                </Link>
-                              </td>
-                              <td
-                                className="num"
-                                data-label={t("rc.colCa")}
-                                title={montant(c.chiffreAffaires)}
-                              >
-                                {montantCompact(c.chiffreAffaires)}
-                              </td>
-                              <td className="num" data-label={t("rc.colObjectif")}>
-                                {c.cible === null ? (
-                                  <span className="pill pill-warn">{t("rc.aFixer")}</span>
-                                ) : (
-                                  <span title={montant(c.cible)}>{montantCompact(c.cible)}</span>
-                                )}
-                              </td>
-                              <td className="num" data-label={t("rc.colAtteinte")}>
-                                {c.atteintePct === null ? (
-                                  <span className="muted-3">-</span>
-                                ) : (
-                                  <span
-                                    className={`rc-taux${
-                                      c.atteintePct < objectif.partEcoulee ? " en-retrait" : ""
-                                    }`}
-                                  >
-                                    {nombre(c.atteintePct)}%
-                                  </span>
-                                )}
-                              </td>
-                              <td data-label={t("rc.colDerniereVente")}>
-                                {c.derniereVente === null ? (
-                                  <span className="pill pill-danger">{t("rc.aucuneVente")}</span>
-                                ) : (
-                                  <span className={c.silencieux ? "cot-retard" : undefined}>
-                                    {date(c.derniereVente)}
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-              );
-            })
-          )}
-        </div>
       </div>
 
       {fenetre !== null && (
