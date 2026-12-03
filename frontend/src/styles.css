@@ -6447,6 +6447,28 @@ td.col-actions {
   overflow: hidden;
 }
 
+/* En saisie libre la liste est elle-meme le panneau : le « overflow: hidden »
+   ci-dessus la couperait sans permettre de faire defiler, et il est plus
+   specifique que la regle generale de .liste-options. On le rend donc ici. */
+.liste-deroulante > .liste-options {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Le panneau recoit une hauteur mesuree : la liste qu'il contient s'y plie
+   au lieu de garder son propre plafond de 248 px. */
+.liste-panneau {
+  display: flex;
+  flex-direction: column;
+}
+
+.liste-panneau > .liste-options {
+  max-height: none;
+  flex: 1 1 auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
 .liste-recherche {
   display: flex;
   align-items: center;

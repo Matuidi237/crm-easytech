@@ -43,6 +43,8 @@ export default function ListeDeroulante({
   const [surligne, setSurligne] = useState(-1);
   const boite = useRef<HTMLDivElement>(null);
   const champRecherche = useRef<HTMLInputElement>(null);
+  const panneau = useRef<HTMLElement | null>(null);
+  const [place, setPlace] = useState<React.CSSProperties>({});
 
   const visibles = useMemo(() => {
     const q = (libre ? valeur : filtre).trim().toLowerCase();
@@ -66,6 +68,53 @@ export default function ListeDeroulante({
   useEffect(() => {
     if (ouvert && recherche) champRecherche.current?.focus();
   }, [ouvert, recherche]);
+
+  /* Une liste ouverte dans une fenetre modale se faisait couper par le corps
+     de la fenetre, qui defile : les dernieres options devenaient inatteignables
+     alors meme que la liste, elle, defilait bien. On mesure donc la place reelle
+     au-dessus et au-dessous du champ, dans son conteneur defilant, et on ouvre
+     du cote qui en offre le plus. */
+  useEffect(() => {
+    if (!ouvert) return;
+
+    function cadre(): { top: number; bottom: number } {
+      let n = boite.current?.parentElement ?? null;
+      while (n) {
+        const o = getComputedStyle(n).overflowY;
+        if (o === "auto" || o === "scroll" || o === "hidden") {
+          const r = n.getBoundingClientRect();
+          return { top: r.top, bottom: r.bottom };
+        }
+        n = n.parentElement;
+      }
+      return { top: 0, bottom: window.innerHeight };
+    }
+
+    function placer() {
+      const b = boite.current;
+      if (!b) return;
+      const champ = b.getBoundingClientRect();
+      const limite = cadre();
+      const dessous = limite.bottom - champ.bottom - 12;
+      const dessus = champ.top - limite.top - 12;
+      const voulu = recherche ? 292 : 248;
+      const bas = dessous >= Math.min(voulu, 160) || dessous >= dessus;
+      const hauteur = Math.max(120, Math.min(voulu, bas ? dessous : dessus));
+      setPlace(
+        bas
+          ? { top: "calc(100% + 4px)", bottom: "auto", maxHeight: hauteur }
+          : { top: "auto", bottom: "calc(100% + 4px)", maxHeight: hauteur }
+      );
+    }
+
+    placer();
+    window.addEventListener("resize", placer);
+    window.addEventListener("scroll", placer, true);
+    return () => {
+      window.removeEventListener("resize", placer);
+      window.removeEventListener("scroll", placer, true);
+    };
+  }, [ouvert, recherche, visibles.length]);
 
   function retenir(v: string) {
     onChange(v);
@@ -92,7 +141,13 @@ export default function ListeDeroulante({
   }
 
   const liste = (
-    <ul className="liste-options" role="listbox" id={`${id}-options`}>
+    <ul
+      className="liste-options"
+      role="listbox"
+      id={`${id}-options`}
+      ref={libre ? (n) => (panneau.current = n) : undefined}
+      style={libre ? place : undefined}
+    >
       {videLibelle !== undefined && (
         <li role="option" aria-selected={valeur === ""}>
           <button type="button" className={`liste-option${valeur === "" ? " on" : ""}`} onClick={() => retenir("")}>
@@ -166,7 +221,7 @@ export default function ListeDeroulante({
         <IconChevronDown size={15} />
       </button>
       {ouvert && (
-        <div className="liste-panneau">
+        <div className="liste-panneau" ref={(n) => (panneau.current = n)} style={place}>
           {recherche && (
             <div className="liste-recherche">
               <IconSearch size={14} />
