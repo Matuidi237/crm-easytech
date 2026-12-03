@@ -2222,6 +2222,17 @@ export type PilotageCommercial = {
     partTetePct: number | null;
     tete: { id: string; nom: string; pays: string | null; ca: number; partPct: number }[];
   };
+  /** Un enregistrement par pays où le groupe est présent, pour la carte. */
+  carte: {
+    /** Code ISO 3166-1 alpha-2, en minuscules. */
+    iso: string;
+    nom: string;
+    clients: number;
+    ca: number;
+    benefice: number;
+    nbVentes: number;
+    nbCommerciaux: number;
+  }[];
   /** Les produits et services classés par bénéfice dégagé sur l'année. */
   produits: {
     beneficeTotal: number;
@@ -2257,4 +2268,52 @@ export async function fetchPilotageCommercial() {
   const res = await authedFetch("/api/direction/pilotage-commercial");
   if (!res.ok) throw new Error("Erreur lors du chargement du tableau de bord.");
   return res.json() as Promise<PilotageCommercial>;
+}
+
+/** Le résumé d'un marché, derrière une forme de la carte. */
+export type FichePays = {
+  iso: string;
+  nom: string;
+  annee: number;
+  partEcoulee: number;
+  chiffreAffaires: number;
+  benefice: number;
+  margePct: number | null;
+  nbVentes: number;
+  ventesSansCout: number;
+  nbClients: number;
+  clientsActifs: number;
+  derniereVente: string | null;
+  commerciaux: {
+    id: string;
+    nom: string;
+    chiffreAffaires: number;
+    benefice: number;
+    nbVentes: number;
+    derniereVente: string | null;
+    cibleAnnuelle: number | null;
+    /** Vrai s'il est rattaché à ce pays, par opposition à y avoir vendu. */
+    base: boolean;
+  }[];
+  clients: {
+    id: string | null;
+    nom: string;
+    chiffreAffaires: number;
+    benefice: number;
+    nbVentes: number;
+  }[];
+  produits: {
+    produit: string;
+    chiffreAffaires: number;
+    benefice: number;
+    nbVentes: number;
+  }[];
+  parMois: { mois: string; ca: number; benefice: number; nbVentes: number }[];
+};
+
+export async function fetchFichePays(iso: string) {
+  const res = await authedFetch(`/api/direction/pays/${encodeURIComponent(iso)}`);
+  if (res.status === 404) throw new Error("Aucune activité sur ce marché.");
+  if (!res.ok) throw new Error("Erreur lors du chargement du marché.");
+  return res.json() as Promise<FichePays>;
 }

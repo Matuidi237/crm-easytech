@@ -1,9 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { PilotageCommercial, fetchPilotageCommercial } from "../api";
 import { useAuth } from "../AuthContext";
 import { useLangue } from "../i18n";
 import Encarts from "../components/Encarts";
+
+/* Les tracés du continent pèsent cent quarante kilo-octets, et seul le
+   responsable commercial les regarde. Chargés à la demande, ils sortent du
+   paquet que tous les autres rôles téléchargent à l'ouverture. */
+const CarteAfrique = lazy(() => import("../components/CarteAfrique"));
 import {
   IconAlert,
   IconAward,
@@ -39,6 +44,8 @@ export default function PilotageCommercialPage() {
   const [erreur, setErreur] = useState<string | null>(null);
   const [filtre, setFiltre] = useState<Alerte | "">("");
   const [fenetre, setFenetre] = useState<Fenetre | null>(null);
+  const [paysSurvole, setPaysSurvole] = useState<string | null>(null);
+  const navigate = useNavigate();
   /* Les pays ouverts. Tous replies au depart : l'arbre sert a choisir ou
      regarder, et sept lignes ouvertes d'emblee ne seraient que le tableau
      plat d'avant avec des titres en plus. */
@@ -143,7 +150,7 @@ export default function PilotageCommercialPage() {
     );
   }
 
-  const { objectif, mois, pipeline, alertes, portefeuille, produits } = donnees;
+  const { objectif, mois, pipeline, alertes, portefeuille, produits, carte } = donnees;
 
   /* Les trois commerciaux qui rapportent le plus, benefice en main. Classe
      ici et non au serveur : la liste complete descend deja pour le tableau,
@@ -160,13 +167,21 @@ export default function PilotageCommercialPage() {
   const dansLesTemps = (objectif.atteintePct ?? 0) >= objectif.partEcoulee;
 
   const signaux: { cle: Alerte; valeur: number; libelle: string }[] = [
-    { cle: "sansObjectif", valeur: alertes.sansObjectif, libelle: t("rc.alerteSansObjectif") },
+    {
+      cle: "sansObjectif",
+      valeur: alertes.sansObjectif,
+      libelle: t("rc.alerteSansObjectif"),
+    },
     {
       cle: "sousTrajectoire",
       valeur: alertes.sousTrajectoire,
       libelle: t("rc.alerteSousTrajectoire"),
     },
-    { cle: "silencieux", valeur: alertes.silencieux, libelle: t("rc.alerteSilencieux") },
+    {
+      cle: "silencieux",
+      valeur: alertes.silencieux,
+      libelle: t("rc.alerteSilencieux"),
+    },
   ];
 
   return (
@@ -202,7 +217,9 @@ export default function PilotageCommercialPage() {
                        bonne nouvelle, et un rouge mecanique jusqu'en decembre
                        n'aurait plus rien signale. */
                     ton: dansLesTemps ? "vert" : "ambre",
-                    titre: t("co.tempsEcouleSeuil", { pct: objectif.partEcoulee }),
+                    titre: t("co.tempsEcouleSeuil", {
+                      pct: objectif.partEcoulee,
+                    }),
                   },
             icone: IconTrend,
           },
@@ -211,7 +228,9 @@ export default function PilotageCommercialPage() {
             ton: "neutre",
             label: t("rc.portefeuille"),
             valeur: nombre(portefeuille.total),
-            note: t("rc.portefeuilleNote", { n: nombre(portefeuille.parPays.length) }),
+            note: t("rc.portefeuilleNote", {
+              n: nombre(portefeuille.parPays.length),
+            }),
             icone: IconUsers,
             onClick: () => setFenetre("portefeuille"),
             apres: <span className="encart-invite">{t("rc.voirParPays")}</span>,
@@ -296,6 +315,61 @@ export default function PilotageCommercialPage() {
         </span>
       </p>
 
+      {/* La carte avant le tableau : « ou sommes-nous » precede « qui vend
+          quoi », et le gris des pays absents dit ce que huit lignes de
+          tableau ne disent pas, l'etendue de ce qui reste a prendre. */}
+      <div className="table-card rc-carte-bloc">
+        <div className="card-head">
+          <div>
+            <div className="card-title">{t("rc.carteTitre")}</div>
+            <div className="card-sub">{t("rc.carteSousTitre", { n: nombre(carte.length) })}</div>
+          </div>
+        </div>
+
+        <Suspense
+          fallback={<p className="carte-attente muted-3">{t("commun.chargementDonnees")}</p>}
+        >
+          <CarteAfrique
+            marches={carte}
+            titre={t("rc.carteTitre")}
+            selection={paysSurvole}
+            onSurvol={(m) => setPaysSurvole(m?.iso ?? null)}
+            onChoix={(m) => navigate(`/equipes/pays/${m.iso}`)}
+            chiffreDe={(m) =>
+              m.ca === 0
+                ? { texte: t("rc.aucuneVente"), muet: true }
+                : { texte: montantCompact(m.ca), titre: montant(m.ca) }
+            }
+            bulleDe={(m) => (
+              <>
+                <strong className="carte-bulle-nom">{m.nom}</strong>
+                <span className="carte-bulle-ligne">
+                  <span>{t("rc.colCa")}</span>
+                  <strong title={montant(m.ca)}>
+                    {m.ca === 0 ? t("rc.aucuneVente") : montantCompact(m.ca)}
+                  </strong>
+                </span>
+                <span className="carte-bulle-ligne">
+                  <span>{t("rc.colBenefice")}</span>
+                  <strong title={montant(m.benefice)}>
+                    {m.benefice === 0 ? "-" : montantCompact(m.benefice)}
+                  </strong>
+                </span>
+                <span className="carte-bulle-ligne">
+                  <span>{t("rc.colClients")}</span>
+                  <strong>{nombre(m.clients)}</strong>
+                </span>
+                <span className="carte-bulle-ligne">
+                  <span>{t("rc.colCommercial")}</span>
+                  <strong>{nombre(m.nbCommerciaux)}</strong>
+                </span>
+                <span className="carte-bulle-invite">{t("rc.carteInvite")}</span>
+              </>
+            )}
+          />
+        </Suspense>
+      </div>
+
       <div className="table-card">
         <div className="card-head">
           <div>
@@ -346,16 +420,14 @@ export default function PilotageCommercialPage() {
                     aria-expanded={ouvert}
                     onClick={() =>
                       setPaysOuverts(
-                        ouvert ? paysOuverts.filter((p) => p !== cle) : [...paysOuverts, cle]
+                        ouvert ? paysOuverts.filter((p) => p !== cle) : [...paysOuverts, cle],
                       )
                     }
                   >
                     <span className="arbre-chevron">
                       <IconChevronDown size={16} />
                     </span>
-                    <span className="arbre-nom">
-                      {n.pays ?? t("rc.paysInconnu")}
-                    </span>
+                    <span className="arbre-nom">{n.pays ?? t("rc.paysInconnu")}</span>
                     <span className="arbre-effectif">
                       {n.membres.length === 1
                         ? t("rc.unCommercial")
@@ -465,13 +537,13 @@ export default function PilotageCommercialPage() {
             <header className="modal-forme-tete">
               <div>
                 <h3 id="rc-fenetre-titre">
-                  {fenetre === "portefeuille"
-                    ? t("rc.fPortefeuilleTitre")
-                    : t("rc.fProduitsTitre")}
+                  {fenetre === "portefeuille" ? t("rc.fPortefeuilleTitre") : t("rc.fProduitsTitre")}
                 </h3>
                 <p className="modal-sub">
                   {fenetre === "portefeuille"
-                    ? t("rc.fPortefeuilleSous", { n: nombre(portefeuille.total) })
+                    ? t("rc.fPortefeuilleSous", {
+                        n: nombre(portefeuille.total),
+                      })
                     : t("rc.fProduitsSous", {
                         n: nombre(produits.tete.length),
                         total: nombre(produits.nbProduits),
@@ -495,62 +567,66 @@ export default function PilotageCommercialPage() {
                   hors de l'ecran sans aucun moyen de l'atteindre. */}
               <div className="table-scroll">
                 <table className="table-nue">
-                <thead>
-                  <tr>
-                    <th>{fenetre === "portefeuille" ? t("rc.colPays") : t("rc.colProduit")}</th>
-                    {fenetre === "portefeuille" ? (
-                      <th className="num">{t("rc.colClients")}</th>
-                    ) : (
-                      <th className="num">{t("rc.colVentes")}</th>
-                    )}
-                    <th className="num">{t("rc.colCa")}</th>
-                    {fenetre === "produits" && <th className="num">{t("rc.colBenefice")}</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {fenetre === "portefeuille"
-                    ? portefeuille.parPays.map((p) => (
-                        <tr key={p.pays ?? "sans"}>
-                          <td className="td-strong">
-                            {p.pays ?? <span className="muted-3">{t("rc.paysInconnu")}</span>}
-                          </td>
-                          <td className="num">{nombre(p.clients)}</td>
-                          <td className="num" title={montant(p.ca)}>
-                            {p.ca === 0 ? (
-                              <span className="muted-3">-</span>
-                            ) : (
-                              montantCompact(p.ca)
-                            )}
-                          </td>
-                        </tr>
-                      ))
-                    : produits.tete.map((p, i) => (
-                        <tr key={p.produit}>
-                          <td className="td-strong">
-                            <span className="rc-place">{rang(i + 1)}</span>
-                            {p.produit}
-                          </td>
-                          <td className="num">
-                            {nombre(p.nbVentes)}
-                            {/* Ce qui manque au calcul se dit a cote du
+                  <thead>
+                    <tr>
+                      <th>{fenetre === "portefeuille" ? t("rc.colPays") : t("rc.colProduit")}</th>
+                      {fenetre === "portefeuille" ? (
+                        <th className="num">{t("rc.colClients")}</th>
+                      ) : (
+                        <th className="num">{t("rc.colVentes")}</th>
+                      )}
+                      <th className="num">{t("rc.colCa")}</th>
+                      {fenetre === "produits" && <th className="num">{t("rc.colBenefice")}</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {fenetre === "portefeuille"
+                      ? portefeuille.parPays.map((p) => (
+                          <tr key={p.pays ?? "sans"}>
+                            <td className="td-strong">
+                              {p.pays ?? <span className="muted-3">{t("rc.paysInconnu")}</span>}
+                            </td>
+                            <td className="num">{nombre(p.clients)}</td>
+                            <td className="num" title={montant(p.ca)}>
+                              {p.ca === 0 ? (
+                                <span className="muted-3">-</span>
+                              ) : (
+                                montantCompact(p.ca)
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      : produits.tete.map((p, i) => (
+                          <tr key={p.produit}>
+                            <td className="td-strong">
+                              <span className="rc-place">{rang(i + 1)}</span>
+                              {p.produit}
+                            </td>
+                            <td className="num">
+                              {nombre(p.nbVentes)}
+                              {/* Ce qui manque au calcul se dit a cote du
                                 nombre de ventes : un benefice etabli sur la
                                 moitie des lignes ne se lit pas comme un
                                 benefice etabli sur toutes. */}
-                            {p.nbSansCout > 0 && (
-                              <span className="muted-3" title={t("rc.sansCoutInfo")}>
-                                {" "}
-                                ({t("rc.sansCoutCourt", { n: nombre(p.nbSansCout) })})
-                              </span>
-                            )}
-                          </td>
-                          <td className="num" title={montant(p.ca)}>
-                            {montantCompact(p.ca)}
-                          </td>
-                          <td className="num" title={montant(p.benefice)}>
-                            {montantCompact(p.benefice)}
-                          </td>
-                        </tr>
-                      ))}
+                              {p.nbSansCout > 0 && (
+                                <span className="muted-3" title={t("rc.sansCoutInfo")}>
+                                  {" "}
+                                  (
+                                  {t("rc.sansCoutCourt", {
+                                    n: nombre(p.nbSansCout),
+                                  })}
+                                  )
+                                </span>
+                              )}
+                            </td>
+                            <td className="num" title={montant(p.ca)}>
+                              {montantCompact(p.ca)}
+                            </td>
+                            <td className="num" title={montant(p.benefice)}>
+                              {montantCompact(p.benefice)}
+                            </td>
+                          </tr>
+                        ))}
                   </tbody>
                 </table>
               </div>

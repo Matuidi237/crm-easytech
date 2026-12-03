@@ -24,6 +24,10 @@
   --brand-700: #155e8e;
   --brand-100: #e7f2fa;
   --brand-200: #c8e1f3;
+  /* Palier intermédiaire, né de l'échelle de la carte : entre le 200 et la
+     teinte pleine, l'écart de clarté était trop grand pour que cinq paliers
+     se suivent. */
+  --brand-400: #7ab9e2;
 
   /* Gris de marque */
   --gray-brand: #777271;
@@ -10109,5 +10113,236 @@ button.encart:hover .encart-invite {
 
   .ap-recherche {
     display: none;
+  }
+}
+
+/* ===========================================================================
+   La carte des marchés
+   =========================================================================== */
+
+/* La liste a gauche, le dessin a droite. Deux lectures du meme fait : la
+   liste classe et chiffre, la carte situe. Cote a cote, la couleur d'un pays
+   trouve son nom sans legende de couleurs. */
+.carte-afrique {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(230px, 300px) minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  padding: 4px 18px 18px;
+}
+
+.carte-svg {
+  display: block;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  height: auto;
+}
+
+/* Les pays où nous ne sommes pas. Pas un fond perdu : c'est l'echelle de ce
+   qui reste a prendre, qu'une liste de huit pays ne montre pas. Assez fonce
+   pour que le continent se lise comme une forme sur un fond blanc, assez
+   clair pour ne pas disputer la couleur aux marches. */
+.carte-pays-absent {
+  fill: #e9e6e2;
+  stroke: var(--surface);
+  stroke-width: 0.4;
+  pointer-events: none;
+}
+
+.carte-pays-present {
+  stroke: var(--surface);
+  stroke-width: 0.5;
+  cursor: pointer;
+  transition:
+    fill 0.12s ease,
+    stroke 0.12s ease;
+}
+
+/* Cinq paliers d'une seule teinte, du plus clair au plus soutenu. Une teinte
+   par pays aurait demandé une légende de huit couleurs sans rien dire de
+   plus ; une échelle d'une seule se lit sans légende. */
+.carte-pays-present[data-palier="1"] {
+  fill: var(--brand-100);
+}
+
+.carte-pays-present[data-palier="2"] {
+  fill: var(--brand-200);
+}
+
+.carte-pays-present[data-palier="3"] {
+  fill: var(--brand-400);
+}
+
+.carte-pays-present[data-palier="4"] {
+  fill: var(--brand);
+}
+
+.carte-pays-present[data-palier="5"] {
+  fill: var(--brand-700);
+}
+
+.carte-pays-present:hover,
+.carte-pays-present.on,
+.carte-pays-present:focus-visible {
+  stroke: var(--ink);
+  stroke-width: 1.1;
+  outline: none;
+}
+
+.carte-legende {
+  position: absolute;
+  top: 10px;
+  left: 18px;
+  max-width: 44%;
+  pointer-events: none;
+}
+
+/* L'infobulle suit le curseur. Décalée vers le haut et la droite pour ne pas
+   passer sous la pointe de la souris, qui masquerait la première ligne. */
+.carte-bulle {
+  position: absolute;
+  z-index: 5;
+  transform: translate(14px, -50%);
+  min-width: 150px;
+  padding: 9px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 8px 22px rgba(16, 24, 40, 0.14);
+  pointer-events: none;
+}
+
+.carte-bulle-nom {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.carte-bulle-ligne {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 5px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.carte-bulle-ligne strong {
+  font-weight: 650;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.carte-bulle-invite {
+  display: block;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+
+/* La carte occupe sa carte sans la ligne de titre d'un tableau : pas de
+   filet sous l'en-tete, le dessin fait la separation. */
+.rc-carte-bloc .card-head {
+  border-bottom: none;
+}
+
+/* La liste des marches, a gauche de la carte. Chaque ligne est un bouton :
+   la survoler met le pays en avant sur le dessin, la cliquer ouvre le
+   marche, exactement comme la forme elle-meme. */
+.carte-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.carte-ligne {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 9px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.carte-ligne:hover,
+.carte-ligne.on {
+  background: var(--surface-2);
+}
+
+.carte-ligne:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+
+/* La pastille reprend exactement le palier de la forme : c'est elle qui fait
+   le lien entre un nom et une couleur, et qui tient lieu de legende. */
+.carte-puce {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid rgba(16, 24, 40, 0.08);
+}
+
+.carte-puce[data-palier="1"] {
+  background: var(--brand-100);
+}
+
+.carte-puce[data-palier="2"] {
+  background: var(--brand-200);
+}
+
+.carte-puce[data-palier="3"] {
+  background: var(--brand-400);
+}
+
+.carte-puce[data-palier="4"] {
+  background: var(--brand);
+}
+
+.carte-puce[data-palier="5"] {
+  background: var(--brand-700);
+}
+
+.carte-ligne-nom {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.carte-ligne-ca {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.carte-ligne-ca.muet {
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+@media (max-width: 900px) {
+  .carte-afrique {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .carte-svg {
+    max-width: 340px;
   }
 }

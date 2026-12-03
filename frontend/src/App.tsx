@@ -28,6 +28,7 @@ import DirectionPage from "./pages/DirectionPage";
 import EquipesPage from "./pages/EquipesPage";
 import EquipeCommercialePage from "./pages/EquipeCommercialePage";
 import FicheCommercialPage from "./pages/FicheCommercialPage";
+import PaysPage from "./pages/PaysPage";
 import EquipeProjetPage from "./pages/EquipeProjetPage";
 import FicheChefProjetPage from "./pages/FicheChefProjetPage";
 import CampagnesPage from "./pages/CampagnesPage";
@@ -158,6 +159,17 @@ export default function App() {
               element={
                 <RoutePilotage>
                   <FicheCommercialPage />
+                </RoutePilotage>
+              }
+            />
+            {/* Un marche, derriere une forme de la carte. Sous « equipes »
+                parce qu'on y vient pour ses commerciaux, et que la page
+                renvoie vers leurs fiches. */}
+            <Route
+              path="/equipes/pays/:iso"
+              element={
+                <RoutePilotage>
+                  <PaysPage />
                 </RoutePilotage>
               }
             />

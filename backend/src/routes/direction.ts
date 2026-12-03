@@ -6,6 +6,7 @@ import { estEnRetard, jourCalendaire } from "../lib/cotations.js";
 import { requirePermission } from "../lib/auth.js";
 import { margeDe, montantDe } from "../lib/ventes.js";
 import { fenetreDe, partEcoulee } from "../lib/periodes.js";
+import { isoDe } from "../lib/paysIso.js";
 import { valeurPonderee } from "../lib/pipeline.js";
 import {
   BAREME_PCT,
@@ -1552,6 +1553,58 @@ directionRouter.get("/pilotage-commercial", async (req, res) => {
   const tete = classementClients.slice(0, TETE);
   const caTete = tete.reduce((s, c) => s + c.ca, 0);
 
+  /* Les marchés, agrégés par code ISO et non par le texte saisi : « RDC » et
+     « République démocratique du Congo » sont un seul pays sur la carte, et
+     deux lignes dans la base. */
+  type Marche = {
+    iso: string;
+    nom: string;
+    clients: number;
+    ca: number;
+    benefice: number;
+    nbVentes: number;
+    commerciaux: Set<string>;
+  };
+  const carte = new Map<string, Marche>();
+  const marcheDe = (iso: string, nom: string): Marche => {
+    const existant = carte.get(iso);
+    if (existant) return existant;
+    const neuf: Marche = {
+      iso,
+      nom,
+      clients: 0,
+      ca: 0,
+      benefice: 0,
+      nbVentes: 0,
+      commerciaux: new Set<string>(),
+    };
+    carte.set(iso, neuf);
+    return neuf;
+  };
+
+  for (const p of fichesParPays) {
+    const iso = isoDe(p.pays);
+    if (iso === null) continue;
+    marcheDe(iso, p.pays ?? iso).clients += p._count._all;
+  }
+  for (const v of ventesAnnee) {
+    const iso = isoDe(v.client?.pays);
+    if (iso === null) continue;
+    const m = marcheDe(iso, v.client?.pays ?? iso);
+    m.ca += montantDe(v);
+    m.benefice += margeDe(v) ?? 0;
+    m.nbVentes += 1;
+    if (v.vendeurId) m.commerciaux.add(v.vendeurId);
+  }
+  /* Un commercial basé dans un pays le met sur la carte même sans vente : son
+     marché existe, il n'a simplement rien produit cette année, et c'est
+     précisément ce que le responsable vient y voir. */
+  for (const m of membres) {
+    const iso = isoDe(m.pays);
+    if (iso === null) continue;
+    marcheDe(iso, m.pays ?? iso).commerciaux.add(m.id);
+  }
+
   /* Ce qui rapporte, par produit et par service.
 
      Classé au bénéfice et non au chiffre d'affaires : un produit qui sort en
@@ -1652,6 +1705,22 @@ directionRouter.get("/pilotage-commercial", async (req, res) => {
         partPct: caAnnee > 0 ? Math.round((c.ca / caAnnee) * 1000) / 10 : 0,
       })),
     },
+    /* La carte : un enregistrement par pays où le groupe est présent, qu'il y
+       ait des clients, des ventes ou un commercial. Les trois ne coïncident
+       pas, et n'en retenir qu'un laisserait des marchés en gris : le Tchad a
+       dix fiches et aucun vendeur, le Sénégal soixante-trois fiches et aucune
+       vente cette année. */
+    carte: [...carte.values()]
+      .map((p) => ({
+        iso: p.iso,
+        nom: p.nom,
+        clients: p.clients,
+        ca: Math.round(p.ca),
+        benefice: Math.round(p.benefice),
+        nbVentes: p.nbVentes,
+        nbCommerciaux: p.commerciaux.size,
+      }))
+      .sort((a, b) => b.ca - a.ca || b.clients - a.clients),
     produits: {
       beneficeTotal,
       nbProduits: classementProduits.length,
@@ -1670,5 +1739,221 @@ directionRouter.get("/pilotage-commercial", async (req, res) => {
     parPays: [...parPays.entries()]
       .map(([pays, v]) => ({ pays, ca: Math.round(v.ca), nbVentes: v.nbVentes }))
       .sort((a, b) => b.ca - a.ca),
+  });
+});
+
+/* ==========================================================================
+   Un marché
+   ========================================================================== */
+
+/**
+ * Le résumé d'un pays, atteint en cliquant sa forme sur la carte.
+ *
+ * La carte répond à « où sommes-nous » ; cet écran répond à « qu'y
+ * faisons-nous ». Il reprend donc la structure du tableau de bord à l'échelle
+ * d'un marché : ce qui a été vendu, par qui, à qui et de quoi.
+ *
+ * Le pays est désigné par son code ISO et non par son libellé : la base en
+ * contient plusieurs orthographes pour le même pays, et une page par
+ * orthographe ne compterait chaque fois qu'une partie des clients.
+ *
+ * Périmètre identique à celui du tableau de bord : le responsable commercial
+ * voit sa force de vente, la direction voit l'entreprise.
+ */
+directionRouter.get("/pays/:iso", async (req, res) => {
+  const iso = String(req.params.iso ?? "").toLowerCase();
+  const maintenant = new Date();
+  const anneeEnCours = fenetreDe("ANNEE", maintenant);
+  const ecoulePct = Math.round(partEcoulee(anneeEnCours) * 100);
+
+  const perimetre = await perimetreVentes(req.utilisateur!);
+  const vendeurs = await perimetreVendeurs(req.utilisateur!);
+
+  const [membres, ventes, fiches, objectifs] = await Promise.all([
+    prisma.utilisateur.findMany({
+      where: avec({ role: { in: [...ROLES_COMMERCIALE] }, actif: true }, vendeurs),
+      select: { id: true, nomComplet: true, pays: true, fonction: true },
+    }),
+    prisma.vente.findMany({
+      where: perimetre ?? undefined,
+      orderBy: { dateVente: "desc" },
+      select: {
+        vendeurId: true,
+        vendeurNom: true,
+        produit: true,
+        prixVente: true,
+        prixAchat: true,
+        quantite: true,
+        dateVente: true,
+        clientId: true,
+        clientNom: true,
+        client: { select: { pays: true } },
+      },
+    }),
+    prisma.client.findMany({ select: { id: true, pays: true } }),
+    prisma.objectifCommercial.findMany({
+      where: {
+        periode: "ANNEE",
+        debut: new Date(Date.UTC(anneeEnCours.debut.getFullYear(), 0, 1)),
+      },
+      select: { utilisateurId: true, cibleCaXAF: true, fixeParEncadrement: true },
+    }),
+  ]);
+
+  const nbClients = fiches.filter((f) => isoDe(f.pays) === iso).length;
+  /* Un commercial est rattaché au marché s'il y est basé ou s'il y a vendu :
+     l'organigramme et le terrain ne coïncident pas toujours, et n'en retenir
+     qu'un ferait disparaître de la page celui qui porte le pays sans y être
+     affecté. */
+  const basesIci = new Set(membres.filter((m) => isoDe(m.pays) === iso).map((m) => m.id));
+
+  const duPays = ventes.filter((v) => isoDe(v.client?.pays) === iso);
+  if (nbClients === 0 && duPays.length === 0 && basesIci.size === 0) {
+    return res.status(404).json({ error: "Aucune activité sur ce marché." });
+  }
+
+  const ventesAnnee = duPays.filter((v) => v.dateVente >= anneeEnCours.debut);
+  const ca = ventesAnnee.reduce((s, v) => s + montantDe(v), 0);
+  const benefice = ventesAnnee.reduce((s, v) => s + (margeDe(v) ?? 0), 0);
+  const caEvalue = ventesAnnee
+    .filter((v) => margeDe(v) !== null)
+    .reduce((s, v) => s + montantDe(v), 0);
+
+  /* Par commercial : son chiffre SUR CE MARCHÉ, pas son chiffre tout court.
+     C'est la question de la page, et afficher son total aurait laissé croire
+     que le pays pèse davantage qu'il ne pèse. */
+  const parVendeur = new Map<
+    string,
+    { id: string; nom: string; ca: number; benefice: number; nbVentes: number; derniere: Date | null }
+  >();
+  for (const m of membres) {
+    if (!basesIci.has(m.id)) continue;
+    parVendeur.set(m.id, {
+      id: m.id,
+      nom: m.nomComplet,
+      ca: 0,
+      benefice: 0,
+      nbVentes: 0,
+      derniere: null,
+    });
+  }
+  for (const v of ventesAnnee) {
+    if (!v.vendeurId) continue;
+    const acc = parVendeur.get(v.vendeurId) ?? {
+      id: v.vendeurId,
+      nom: v.vendeurNom,
+      ca: 0,
+      benefice: 0,
+      nbVentes: 0,
+      derniere: null as Date | null,
+    };
+    acc.ca += montantDe(v);
+    acc.benefice += margeDe(v) ?? 0;
+    acc.nbVentes += 1;
+    if (!acc.derniere || v.dateVente > acc.derniere) acc.derniere = v.dateVente;
+    parVendeur.set(v.vendeurId, acc);
+  }
+
+  const cibleDe = (id: string) => {
+    const o = objectifs.find((x) => x.utilisateurId === id);
+    return o?.cibleCaXAF === null || o?.cibleCaXAF === undefined ? null : Math.round(Number(o.cibleCaXAF));
+  };
+
+  const parClient = new Map<string, { nom: string; ca: number; benefice: number; nbVentes: number }>();
+  for (const v of ventesAnnee) {
+    const cle = v.clientId ?? `nom:${v.clientNom}`;
+    const acc = parClient.get(cle) ?? { nom: v.clientNom, ca: 0, benefice: 0, nbVentes: 0 };
+    acc.ca += montantDe(v);
+    acc.benefice += margeDe(v) ?? 0;
+    acc.nbVentes += 1;
+    parClient.set(cle, acc);
+  }
+
+  const parProduit = new Map<string, { produit: string; ca: number; benefice: number; nbVentes: number }>();
+  for (const v of ventesAnnee) {
+    const cle = v.produit.trim().toLowerCase();
+    if (cle === "") continue;
+    const acc = parProduit.get(cle) ?? { produit: v.produit.trim(), ca: 0, benefice: 0, nbVentes: 0 };
+    acc.ca += montantDe(v);
+    acc.benefice += margeDe(v) ?? 0;
+    acc.nbVentes += 1;
+    parProduit.set(cle, acc);
+  }
+
+  /* Douze mois glissants, mois vides compris : un trou est une information. */
+  const parMois: { mois: string; ca: number; benefice: number; nbVentes: number }[] = [];
+  for (let i = 11; i >= 0; i -= 1) {
+    const d = new Date(maintenant.getFullYear(), maintenant.getMonth() - i, 1);
+    parMois.push({
+      mois: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
+      ca: 0,
+      benefice: 0,
+      nbVentes: 0,
+    });
+  }
+  const indexMois = new Map(parMois.map((m, i) => [m.mois, i]));
+  for (const v of duPays) {
+    const cle = `${v.dateVente.getFullYear()}-${String(v.dateVente.getMonth() + 1).padStart(2, "0")}`;
+    const i = indexMois.get(cle);
+    if (i === undefined) continue;
+    parMois[i].ca += montantDe(v);
+    parMois[i].benefice += margeDe(v) ?? 0;
+    parMois[i].nbVentes += 1;
+  }
+  for (const m of parMois) {
+    m.ca = Math.round(m.ca);
+    m.benefice = Math.round(m.benefice);
+  }
+
+  res.json({
+    iso,
+    /* Le libellé tel qu'il est écrit dans la base, pas celui de la carte :
+       c'est celui que le responsable reconnaît dans ses fiches. */
+    nom: duPays[0]?.client?.pays ?? fiches.find((f) => isoDe(f.pays) === iso)?.pays ?? iso,
+    annee: anneeEnCours.debut.getFullYear(),
+    partEcoulee: ecoulePct,
+    chiffreAffaires: Math.round(ca),
+    benefice: Math.round(benefice),
+    margePct: caEvalue > 0 ? Math.round((benefice / caEvalue) * 100) : null,
+    nbVentes: ventesAnnee.length,
+    ventesSansCout: ventesAnnee.filter((v) => margeDe(v) === null).length,
+    nbClients,
+    clientsActifs: parClient.size,
+    derniereVente: ventesAnnee[0]?.dateVente ?? null,
+    commerciaux: [...parVendeur.values()]
+      .map((v) => ({
+        id: v.id,
+        nom: v.nom,
+        chiffreAffaires: Math.round(v.ca),
+        benefice: Math.round(v.benefice),
+        nbVentes: v.nbVentes,
+        derniereVente: v.derniere,
+        /* La cible porte sur toute son activité, pas sur ce marché : on la
+           donne pour mémoire, sans taux d'atteinte, qui n'aurait aucun sens
+           rapporté au seul chiffre du pays. */
+        cibleAnnuelle: cibleDe(v.id),
+        base: basesIci.has(v.id),
+      }))
+      .sort((a, b) => b.chiffreAffaires - a.chiffreAffaires || a.nom.localeCompare(b.nom)),
+    clients: [...parClient.entries()]
+      .map(([id, c]) => ({
+        id: id.startsWith("nom:") ? null : id,
+        nom: c.nom,
+        chiffreAffaires: Math.round(c.ca),
+        benefice: Math.round(c.benefice),
+        nbVentes: c.nbVentes,
+      }))
+      .sort((a, b) => b.chiffreAffaires - a.chiffreAffaires)
+      .slice(0, 10),
+    produits: [...parProduit.values()]
+      .map((p) => ({
+        produit: p.produit,
+        chiffreAffaires: Math.round(p.ca),
+        benefice: Math.round(p.benefice),
+        nbVentes: p.nbVentes,
+      }))
+      .sort((a, b) => b.benefice - a.benefice)
+      .slice(0, 10),
+    parMois,
   });
 });
