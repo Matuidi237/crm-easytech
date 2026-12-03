@@ -175,13 +175,25 @@ export default function PilotageCommercialPage() {
             label: t("rc.caAnnee", { annee: objectif.annee }),
             valeur: montantCompact(objectif.realise),
             titre: montant(objectif.realise),
-            note: t("rc.caNote", {
-              mois: montantCompact(mois.ca),
-              variation:
-                mois.variationPct === null
-                  ? t("dg.pasDeComparaison")
-                  : `${mois.variationPct >= 0 ? "+" : ""}${nombre(mois.variationPct)}%`,
-            }),
+            /* L'objectif sous le chiffre et le taux d'atteinte en pastille :
+               c'est la question qu'il pose en ouvrant l'ecran, elle n'a plus a
+               etre lue sur une ligne grise plus bas. */
+            note:
+              objectif.cible === null
+                ? t("rc.sansObjectifGroupe")
+                : t("rc.objectifDe", { cible: montantCompact(objectif.cible) }),
+            puce:
+              objectif.atteintePct === null
+                ? undefined
+                : {
+                    texte: `${nombre(objectif.atteintePct)}%`,
+                    /* Juge par rapport au temps ecoule, et non a cent pour
+                       cent : en mars, trente pour cent de l'objectif est une
+                       bonne nouvelle, et un rouge mecanique jusqu'en decembre
+                       n'aurait plus rien signale. */
+                    ton: dansLesTemps ? "vert" : "ambre",
+                    titre: t("co.tempsEcouleSeuil", { pct: objectif.partEcoulee }),
+                  },
             icone: IconTrend,
           },
           {
@@ -238,20 +250,17 @@ export default function PilotageCommercialPage() {
           matin, mais en encart elle aurait eu le meme poids que les trois
           chiffres au-dessus, alors qu'elle les commente. */}
       <p className="rc-appui">
-        <span>
-          {t("rc.objectifContexte", { annee: objectif.annee })}
-          <strong>
-            {objectif.atteintePct === null
-              ? t("rc.sansObjectifGroupe")
-              : `${nombre(objectif.atteintePct)}%`}
-          </strong>
-          {objectif.cible !== null && (
+        {/* Le taux d'atteinte est monte dans l'encart ; ne reste ici que ce
+            qui le qualifie. Le verdict en toutes lettres plutot qu'une
+            pastille verte seule : la couleur ne porte jamais l'information. */}
+        {objectif.cible !== null && (
+          <>
             <span className={`etat ${dansLesTemps ? "etat-bon" : "etat-alerte"}`}>
               {dansLesTemps ? t("ag.etat.en-ligne") : t("ag.etat.en-retard")}
             </span>
-          )}
-        </span>
-        <span className="rc-appui-sep">·</span>
+            <span className="rc-appui-sep">·</span>
+          </>
+        )}
         <span>{t("co.tempsEcouleSeuil", { pct: objectif.partEcoulee })}</span>
         <span className="rc-appui-sep">·</span>
         <span>

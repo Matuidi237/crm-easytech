@@ -195,6 +195,23 @@ export function estVueCommerciale(role: Role | undefined) {
 }
 
 /**
+ * Les comptes qui vendent en propre, et pas seulement ceux qui ne font que ca.
+ *
+ * Le responsable commercial porte un portefeuille en plus d'encadrer : il
+ * enregistre ses commandes, suit ses affaires et touche des commissions. Le
+ * serveur le sait depuis toujours, « perimetreVentes » le compte dans la force
+ * de vente et les routes commerciales lui repondent. L'interface, elle, ne
+ * laissait passer que le role COMMERCIAL : son menu affichait l'onglet Ventes
+ * et le clic le renvoyait sur son tableau de bord, sans un mot.
+ *
+ * A distinguer de « estVueCommerciale », qui designe un ecran d'accueil et
+ * reste le seul fait du commercial. Celle-ci designe un droit d'entree.
+ */
+export function portePortefeuille(role: Role | undefined) {
+  return role === "COMMERCIAL" || role === "RESPONSABLE_COMMERCIAL";
+}
+
+/**
  * La DRH, dont le parcours se limite pour l'instant à la file des cotations.
  *
  * À revoir quand le module RH aura ses écrans : c'est alors l'effectif qui

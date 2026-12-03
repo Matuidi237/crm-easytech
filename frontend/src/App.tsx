@@ -4,6 +4,7 @@ import { LangueProvider } from "./i18n";
 import {
   estVueChefProjet,
   estVueCommerciale,
+  portePortefeuille,
   estVuePilotage,
   estVueRH,
   estVueResponsableCommercial,
@@ -78,6 +79,20 @@ function Accueil() {
 function RouteCommerciale({ children }: { children: JSX.Element }) {
   const { utilisateur } = useAuth();
   return estVueCommerciale(utilisateur?.role) ? children : <Navigate to="/" replace />;
+}
+
+/**
+ * Les ecrans de celui qui vend : ses commandes, ses affaires, ses commissions,
+ * son temps. Le responsable commercial y a sa place au meme titre que le
+ * commercial, puisqu'il porte un portefeuille.
+ *
+ * Distincte de « RouteCommerciale », qui garde les pages de detail du tableau
+ * de bord du commercial : celles-la n'ont de sens que depuis cet accueil, et
+ * le responsable en a un autre.
+ */
+function RoutePortefeuille({ children }: { children: JSX.Element }) {
+  const { utilisateur } = useAuth();
+  return portePortefeuille(utilisateur?.role) ? children : <Navigate to="/" replace />;
 }
 
 /**
@@ -189,25 +204,25 @@ export default function App() {
             <Route
               path="/ventes"
               element={
-                <RouteCommerciale>
+                <RoutePortefeuille>
                   <VentesPage />
-                </RouteCommerciale>
+                </RoutePortefeuille>
               }
             />
             <Route
               path="/pipeline"
               element={
-                <RouteCommerciale>
+                <RoutePortefeuille>
                   <PipelinePage />
-                </RouteCommerciale>
+                </RoutePortefeuille>
               }
             />
             <Route
               path="/commissions"
               element={
-                <RouteCommerciale>
+                <RoutePortefeuille>
                   <CommissionsPage />
-                </RouteCommerciale>
+                </RoutePortefeuille>
               }
             />
             {/* Détail des indicateurs du tableau de bord commercial. */}
@@ -238,33 +253,33 @@ export default function App() {
             <Route
               path="/planning"
               element={
-                <RouteCommerciale>
+                <RoutePortefeuille>
                   <PlanningPage />
-                </RouteCommerciale>
+                </RoutePortefeuille>
               }
             />
             <Route
               path="/planning/agenda"
               element={
-                <RouteCommerciale>
+                <RoutePortefeuille>
                   <CalendrierPage />
-                </RouteCommerciale>
+                </RoutePortefeuille>
               }
             />
             <Route
               path="/planning/feuilles-de-temps"
               element={
-                <RouteCommerciale>
+                <RoutePortefeuille>
                   <FeuillesDeTempsPage />
-                </RouteCommerciale>
+                </RoutePortefeuille>
               }
             />
             <Route
               path="/planning/objectifs"
               element={
-                <RouteCommerciale>
+                <RoutePortefeuille>
                   <ObjectifsPage />
-                </RouteCommerciale>
+                </RoutePortefeuille>
               }
             />
             <Route path="/profil" element={<ProfilPage />} />

@@ -1662,6 +1662,7 @@ export const fr = {
   "rc.resteNote": "reste {montant} à trouver",
   "rc.caAnnee": "Chiffre d'affaires {annee}",
   "rc.caNote": "Dont {mois} ce mois-ci, {variation}",
+  "rc.objectifDe": "Objectif {cible}",
   "rc.portefeuille": "Portefeuille du groupe",
   "rc.portefeuilleNote": "Réparti sur {n} pays",
   "rc.voirParPays": "Voir par pays",

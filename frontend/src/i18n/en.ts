@@ -1655,6 +1655,7 @@ export const en: Record<keyof typeof fr, string> = {
   "rc.resteNote": "{montant} still to find",
   "rc.caAnnee": "{annee} revenue",
   "rc.caNote": "Including {mois} this month, {variation}",
+  "rc.objectifDe": "Target {cible}",
   "rc.portefeuille": "Group portfolio",
   "rc.portefeuilleNote": "Spread over {n} countries",
   "rc.voirParPays": "View by country",

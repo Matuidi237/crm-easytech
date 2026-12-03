@@ -17,6 +17,21 @@ import type { ComponentType, ReactNode } from "react";
  */
 export type TonEncart = "ambre" | "vert" | "rouge" | "bleu" | "neutre";
 
+/**
+ * La pastille du pied : un second chiffre, qualifie.
+ *
+ * Elle porte ce qui juge la valeur plutot que ce qui la decrit : un taux
+ * d'atteinte, une variation. Le sens dessine la fleche ; sans lui la pastille
+ * reste un simple chiffre colore, ce qui convient a un taux qui ne monte ni
+ * ne descend.
+ */
+export type PuceEncart = {
+  texte: string;
+  ton: "vert" | "rouge" | "ambre" | "neutre";
+  sens?: "hausse" | "baisse";
+  titre?: string;
+};
+
 export type Encart = {
   /** Identifiant stable, et clé de rendu. */
   cle: string;
@@ -35,24 +50,42 @@ export type Encart = {
   /** Complément sous la note : un classement court, une invite à ouvrir. Il
       ne remplace pas le chiffre, il dit de quoi celui-ci est fait. */
   apres?: ReactNode;
+  /** Pastille de droite, sur la ligne de la note. */
+  puce?: PuceEncart;
 };
 
 function Contenu({ e }: { e: Encart }) {
   const Icone = e.icone;
   return (
     <>
-      <span className="encart-pastille">
-        <Icone size={20} />
+      {/* Le bandeau nomme, le corps chiffre. Deux zones plutot qu'une seule
+          colonne : l'intitule cesse d'etre une ligne grise au-dessus du nombre
+          et devient l'en-tete de la carte, ce qui laisse au chiffre tout le
+          blanc du corps. */}
+      <span className="encart-bandeau">
+        <Icone size={17} />
+        <span className="encart-label">{e.label}</span>
       </span>
       <span className="encart-corps">
-        <span className="encart-label">{e.label}</span>
         {/* Le corps suit la longueur : « 192,3 M XAF » passait a la ligne au
             corps prevu pour « 93% », et un montant coupe en deux ne se lit
             plus comme un nombre. */}
         <span className="encart-valeur" data-long={e.valeur.length > 7} title={e.titre}>
           {e.valeur}
         </span>
-        <span className="encart-note">{e.note}</span>
+        <span className="encart-pied">
+          <span className="encart-note">{e.note}</span>
+          {e.puce && (
+            <span className={`encart-puce encart-puce-${e.puce.ton}`} title={e.puce.titre}>
+              {e.puce.sens && (
+                <span aria-hidden className="encart-puce-fleche">
+                  {e.puce.sens === "hausse" ? "↑" : "↓"}
+                </span>
+              )}
+              {e.puce.texte}
+            </span>
+          )}
+        </span>
         {e.apres}
       </span>
     </>
