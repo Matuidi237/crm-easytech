@@ -3,7 +3,8 @@ import { Link, useParams } from "react-router-dom";
 import { FichePays, fetchFichePays } from "../api";
 import { useLangue } from "../i18n";
 import { useFilAriane } from "../ContexteEntete";
-import { EvolutionMensuelle } from "../components/Charts";
+import { initiales } from "../initiales";
+import { CourbeEvolution } from "../components/Charts";
 import Encarts from "../components/Encarts";
 import BlocDepliable from "../components/BlocDepliable";
 import { IconAlert, IconAward, IconCoins, IconTrend, IconUsers } from "../components/Icons";
@@ -141,7 +142,11 @@ export default function PaysPage() {
               <div className="card-sub">{t("pays.evolutionSousTitre")}</div>
             </div>
           </div>
-          <EvolutionMensuelle
+          {/* Une vraie courbe, graduée en montants : les colonnes disaient
+              lequel des douze mois était le plus fort, elles ne disaient pas
+              combien, ni si la trajectoire monte. */}
+          <CourbeEvolution
+            formatValeur={(v) => montantCompact(v)}
             points={fiche.parMois.map((p) => ({
               ...p,
               libelle: new Date(`${p.mois}-01T00:00:00`).toLocaleDateString(locale, {
@@ -152,9 +157,11 @@ export default function PaysPage() {
         </div>
       )}
 
-      {/* Les commerciaux d'abord : c'est par eux que le responsable agit, et
-          chaque ligne ouvre la fiche complète de l'intéressé. */}
-      <div className="table-card">
+      {/* Les commerciaux en encarts et non en tableau : le responsable ne vient
+          pas comparer six colonnes, il vient voir qui porte ce marché et ouvrir
+          la fiche de celui qui l'interroge. Un tableau classe, une fiche
+          présente, et c'est une présentation qu'il faut ici. */}
+      <div className="card">
         <div className="card-head">
           <div>
             <div className="card-title">{t("pays.equipeTitre")}</div>
@@ -164,63 +171,72 @@ export default function PaysPage() {
         {fiche.commerciaux.length === 0 ? (
           <p className="empty-text">{t("pays.sansCommercial")}</p>
         ) : (
-          <div className="table-scroll">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>{t("rc.colCommercial")}</th>
-                  <th className="num">{t("rc.colCa")}</th>
-                  <th className="num">{t("rc.colBenefice")}</th>
-                  <th className="num">{t("rc.colVentes")}</th>
-                  <th>{t("rc.colDerniereVente")}</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {fiche.commerciaux.map((c) => (
-                  <tr key={c.id}>
-                    <td className="td-strong">
-                      {c.nom}
+          <div className="vendeurs">
+            {fiche.commerciaux.map((c) => {
+              /* La part du marché, et non la part du maximum : la barre répond
+                 à « combien de ce pays passe par lui », qui est la question du
+                 responsable. Avec un seul vendeur elle est pleine, et c'est
+                 exact. */
+              const part =
+                fiche.chiffreAffaires > 0
+                  ? Math.round((c.chiffreAffaires / fiche.chiffreAffaires) * 100)
+                  : 0;
+              return (
+                <article className="vendeur" key={c.id}>
+                  <header className="vendeur-tete">
+                    <span className="avatar" aria-hidden>
+                      {initiales(c.nom)}
+                    </span>
+                    <span className="vendeur-ident">
+                      <span className="vendeur-nom">{c.nom}</span>
                       {/* Qui est basé ici et qui y vend sans y être affecté :
                           la distinction change ce que le responsable peut
                           demander à chacun. */}
-                      {!c.base && (
-                        <span className="pill pill-neutral" title={t("pays.deplaceInfo")}>
-                          {t("pays.deplace")}
-                        </span>
-                      )}
-                    </td>
-                    <td className="num" title={montant(c.chiffreAffaires)}>
-                      {c.chiffreAffaires === 0 ? (
-                        <span className="muted-3">-</span>
-                      ) : (
-                        montantCompact(c.chiffreAffaires)
-                      )}
-                    </td>
-                    <td className="num" title={montant(c.benefice)}>
-                      {c.benefice === 0 ? (
-                        <span className="muted-3">-</span>
-                      ) : (
-                        montantCompact(c.benefice)
-                      )}
-                    </td>
-                    <td className="num">{nombre(c.nbVentes)}</td>
-                    <td>
-                      {c.derniereVente === null ? (
-                        <span className="muted-3">{t("rc.aucuneVente")}</span>
-                      ) : (
-                        date(c.derniereVente)
-                      )}
-                    </td>
-                    <td className="num">
-                      <Link className="cp-lien" to={`/equipes/commerciale/${c.id}`}>
-                        {t("pays.ouvrirFiche")}
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      <span className="vendeur-role">
+                        {c.base ? t("pays.base") : t("pays.deplace")}
+                      </span>
+                    </span>
+                  </header>
+
+                  <div className="vendeur-ca" title={montant(c.chiffreAffaires)}>
+                    {c.chiffreAffaires === 0 ? t("rc.aucuneVente") : montantCompact(c.chiffreAffaires)}
+                  </div>
+                  <div className="vendeur-part">
+                    <div className="vendeur-rail">
+                      <div className="vendeur-barre" style={{ width: `${part}%` }} />
+                    </div>
+                    <span className="vendeur-part-txt">{t("pays.partMarche", { pct: nombre(part) })}</span>
+                  </div>
+
+                  <dl className="vendeur-mesures">
+                    <div>
+                      <dt>{t("rc.colBenefice")}</dt>
+                      <dd title={c.benefice === 0 ? undefined : montant(c.benefice)}>
+                        {c.benefice === 0 ? "-" : montantCompact(c.benefice)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{t("rc.colVentes")}</dt>
+                      <dd>{nombre(c.nbVentes)}</dd>
+                    </div>
+                  </dl>
+
+                  {/* La dernière vente sur sa propre ligne et non dans la
+                      grille des mesures : une date complète ne tient pas dans
+                      un tiers de carte, et l'abréger en « 19 oct. » retire
+                      l'année, seule chose qui dise si le compte dort. */}
+                  <p className="vendeur-recence">
+                    {c.derniereVente === null
+                      ? t("rc.aucuneVente")
+                      : t("pays.derniereLe", { date: date(c.derniereVente) })}
+                  </p>
+
+                  <Link className="btn btn-ghost vendeur-action" to={`/equipes/commerciale/${c.id}`}>
+                    {t("pays.ouvrirFiche")}
+                  </Link>
+                </article>
+              );
+            })}
           </div>
         )}
       </div>

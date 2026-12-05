@@ -44,6 +44,11 @@ const SERIE_BENEFICE = "#c07a00";
 /** Géométrie du tracé, en unités du viewBox. */
 const G = { w: 720, h: 230, hautMarge: 16, basMarge: 26, gaucheMarge: 8, droiteMarge: 8 };
 
+/* Place réservée aux graduations quand la courbe en porte. Les lignes de repère
+   sans valeur écrite situent les points les uns par rapport aux autres mais ne
+   disent pas combien : la courbe se lit alors en relief, pas en montants. */
+const MARGE_GRADUATIONS = 58;
+
 /**
  * Évolution mensuelle en courbes, façon cours de change.
  *
@@ -54,23 +59,36 @@ const G = { w: 720, h: 230, hautMarge: 16, basMarge: 26, gaucheMarge: 8, droiteM
  *
  * Le repère suit le curseur et désigne un mois entier : viser un point de
  * quelques pixels sur une courbe est un exercice d'adresse, pas de lecture.
+ *
+ * « formatValeur » écrit les montants en face des lignes de repère. Sans elle,
+ * la courbe dit seulement qu'un mois est plus haut qu'un autre, et il faut
+ * survoler pour savoir de combien. L'appelant la fournit parce que lui seul
+ * connaît l'unité et la langue de la page.
  */
-export function CourbeEvolution({ points }: { points: PointCourbe[] }) {
+export function CourbeEvolution({
+  points,
+  formatValeur,
+}: {
+  points: PointCourbe[];
+  formatValeur?: (valeur: number) => string;
+}) {
   const { t, nombre } = useLangue();
   const [actif, setActif] = useState<number | null>(null);
   const [tip, setTip] = useState<Tip>(null);
 
   if (points.length === 0) return null;
 
+  const gaucheMarge = formatValeur ? MARGE_GRADUATIONS : G.gaucheMarge;
+
   /* Échelle commune aux deux séries, bornée à zéro : une ligne de base
      flottante exagère les variations, ce qui est précisément le reproche fait
      aux graphiques tronqués. */
   const max = Math.max(1, ...points.map((p) => Math.max(p.ca, p.benefice)));
   const utileH = G.h - G.hautMarge - G.basMarge;
-  const utileW = G.w - G.gaucheMarge - G.droiteMarge;
+  const utileW = G.w - gaucheMarge - G.droiteMarge;
   const pasX = points.length > 1 ? utileW / (points.length - 1) : 0;
 
-  const x = (i: number) => G.gaucheMarge + i * pasX;
+  const x = (i: number) => gaucheMarge + i * pasX;
   const y = (v: number) => G.hautMarge + utileH - (v / max) * utileH;
 
   /**
@@ -158,12 +176,20 @@ export function CourbeEvolution({ points }: { points: PointCourbe[] }) {
           {paliers.map((p) => (
             <g key={p.f}>
               <line
-                x1={G.gaucheMarge}
+                x1={gaucheMarge}
                 x2={G.w - G.droiteMarge}
                 y1={y(p.valeur)}
                 y2={y(p.valeur)}
                 className="courbe-grille"
               />
+              {/* La graduation est posée au-dessus de sa ligne et non centrée
+                  dessus : centrée, celle du bas sortirait du cadre et celle du
+                  haut mordrait sur le titre de la carte. */}
+              {formatValeur && (
+                <text x={gaucheMarge - 10} y={y(p.valeur) - 4} className="courbe-valeur" textAnchor="end">
+                  {formatValeur(p.valeur)}
+                </text>
+              )}
             </g>
           ))}
 
@@ -197,10 +223,13 @@ export function CourbeEvolution({ points }: { points: PointCourbe[] }) {
             </text>
           ))}
 
+          {/* Posé sur la seule zone des tracés, graduations exclues : le survol
+              convertit une position en indice de mois, et compter la colonne des
+              montants dans la largeur décalerait la lecture d'un demi-mois. */}
           <rect
-            x={0}
+            x={gaucheMarge}
             y={0}
-            width={G.w}
+            width={utileW}
             height={G.h}
             fill="transparent"
             onMouseMove={survol}

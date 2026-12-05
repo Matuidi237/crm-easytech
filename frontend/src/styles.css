@@ -4770,6 +4770,140 @@ td.col-actions {
   font-family: var(--font);
 }
 
+/* Graduations de l'axe des montants. Volontairement plus pâles que les mois :
+   elles servent d'échelle, le chiffre exact vient du survol. */
+.courbe-valeur {
+  font-size: 10.5px;
+  fill: var(--ink-3);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Encarts de commerciaux sur la fiche d'un marché ------------------------ */
+
+/* Grille auto-ajustée plutôt qu'un nombre fixe de colonnes : un marché porte
+   un seul vendeur ou huit, et une rangée de cartes étirées sur toute la largeur
+   pour un seul nom se lit comme une erreur d'affichage. */
+.vendeurs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
+  gap: 14px;
+  padding: 4px 0 2px;
+}
+
+.vendeur {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.vendeur-tete {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vendeur-ident {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.vendeur-nom {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vendeur-role {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.vendeur-ca {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink-1);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.vendeur-part {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.vendeur-rail {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--viz-track);
+  overflow: hidden;
+}
+
+.vendeur-barre {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand);
+  /* Une part nulle garde un trait visible : sans lui, la barre disparaît et
+     l'encart semble ne pas avoir chargé. */
+  min-width: 3px;
+}
+
+.vendeur-part-txt {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+/* Les mesures secondaires en colonnes égales : alignées, elles se comparent
+   d'un encart à l'autre sans que l'œil ait à chercher. */
+.vendeur-mesures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding-top: 11px;
+  border-top: 1px solid var(--border);
+}
+
+.vendeur-mesures dt {
+  font-size: 10.5px;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vendeur-mesures dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.vendeur-recence {
+  margin: -2px 0 0;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.vendeur-action {
+  margin-top: auto;
+  justify-content: center;
+  text-decoration: none;
+}
+
 /* Cartes cliquables ------------------------------------------------------ */
 
 .stat-cliquable {
