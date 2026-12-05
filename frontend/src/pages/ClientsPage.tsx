@@ -316,10 +316,18 @@ export default function ClientsPage() {
           </div>
         </div>
         <div className="head-actions">
-          <button className="btn btn-ghost" onClick={exporter} disabled={busy || total === 0}>
-            <IconDownload />
-            {t("clients.exporter")}
-          </button>
+          {/* L'export n'était soumis à aucun droit : le bouton s'affichait pour
+              tout le monde alors que « clients.exporter » existait depuis
+              toujours dans la matrice. Le fichier se fabrique côté client à
+              partir de pages que le compte peut déjà lire, donc ceci ferme une
+              commodité, pas une fuite : qui veut la base peut encore la
+              recopier écran par écran. */}
+          {peut("clients.exporter") && (
+            <button className="btn btn-ghost" onClick={exporter} disabled={busy || total === 0}>
+              <IconDownload />
+              {t("clients.exporter")}
+            </button>
+          )}
           {/* Importer reste disponible pour un lot ; ajouter couvre le cas le
               plus fréquent, le prospect rencontré hier, qui ne justifie pas de
               fabriquer un fichier. */}

@@ -133,7 +133,6 @@ const MATRICE_PAR_DEFAUT: Record<RoleUtilisateur, Permission[]> = {
     "clients.modifier",
     "clients.supprimer",
     "clients.importer",
-    "clients.exporter",
     "clients.coordonnees",
     "acces.accorder",
     "newsletters.voir",
@@ -148,12 +147,17 @@ const MATRICE_PAR_DEFAUT: Record<RoleUtilisateur, Permission[]> = {
    * ouvertes. Il peut alimenter la base, jamais la parcourir en entier.
    * Il rédige des campagnes mais ne les envoie pas : l'envoi engage l'image
    * de l'entreprise et reste une décision d'encadrement.
+   *
+   * Il n'exporte pas non plus. L'export produit un fichier qui sort de
+   * l'outil, et un portefeuille client part avec son détenteur le jour où
+   * celui-ci change d'employeur. La consultation reste entière ; c'est
+   * l'emport en bloc qui est fermé. Décision de décembre 2026, retirée aussi
+   * au responsable commercial, qui lui voit toute la base.
    */
   COMMERCIAL: [
     "clients.creer",
     "clients.modifier",
     "clients.importer",
-    "clients.exporter",
     "clients.coordonnees",
     "newsletters.voir",
     "newsletters.creer",
