@@ -261,21 +261,3 @@ export function estVueChefProjet(role: Role | undefined) {
 export function piedDeMenuMinimal(role: Role | undefined) {
   return role === "COMMERCIAL" || role === "RH";
 }
-
-/**
- * Qui administre les comptes depuis le menu.
- *
- * Le responsable commercial en est exclu, et la capacite seule ne suffisait pas
- * a le dire : il detient « utilisateurs.gerer » parce qu'elle commande aussi le
- * droit de fixer un objectif a un membre de son equipe
- * (`POST /api/planning/objectifs`). La lui retirer casserait l'encadrement, la
- * tester a l'affichage lui ouvrait l'administration des comptes. Les deux
- * usages vivent derriere la meme capacite, c'est donc le menu qui tranche.
- *
- * Teste sur le role et non sur la capacite, comme le perimetre des ventes : une
- * surcharge de permissions REMPLACE la matrice par defaut, donc une capacite
- * nouvelle n'atteindrait pas les roles deja surcharges en production.
- */
-export function administreLesComptes(role: Role | undefined) {
-  return role !== "RESPONSABLE_COMMERCIAL";
-}

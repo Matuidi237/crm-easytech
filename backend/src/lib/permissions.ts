@@ -26,6 +26,14 @@ export const PERMISSIONS = [
   "newsletters.creer",
   "newsletters.envoyer",
   "stats.globales",
+  // Fixer un objectif a quelqu'un d'autre que soi. Separee de
+  // « utilisateurs.gerer », qui la portait jusqu'en decembre 2026 : encadrer
+  // une equipe et administrer des comptes sont deux choses, et les confondre
+  // obligeait a ouvrir l'ecran des comptes au responsable commercial pour
+  // qu'il puisse engager ses vendeurs. La capacite dit qu'on peut fixer un
+  // objectif, pas a qui : l'appartenance a l'equipe est verifiee en plus, dans
+  // la route.
+  "objectifs.fixerAutrui",
   // Renseigner le prix d'achat d'une vente, donc la marge et la commission
   // qu'elle produira. Capacite a part : le commercial saisit la vente mais
   // ne connait pas le cout, et le lui ouvrir reviendrait a lui laisser fixer
@@ -78,6 +86,7 @@ export const CATALOGUE_PERMISSIONS: { cle: Permission; groupe: string }[] = [
   { cle: "newsletters.creer", groupe: "Campagnes" },
   { cle: "newsletters.envoyer", groupe: "Campagnes" },
   { cle: "stats.globales", groupe: "Pilotage" },
+  { cle: "objectifs.fixerAutrui", groupe: "Pilotage" },
   { cle: "ventes.cout", groupe: "Ventes" },
   { cle: "cotations.traiter", groupe: "Cotations" },
   { cle: "cotations.affecter", groupe: "Cotations" },
@@ -111,9 +120,12 @@ const MATRICE_PAR_DEFAUT: Record<RoleUtilisateur, Permission[]> = {
 
   /**
    * Voit toute la base et distribue les accès à ses commerciaux.
-   * Il administre des comptes, mais seulement ceux de son équipe : cette
-   * restriction-là ne s'exprime pas en capacité, elle est vérifiée dans la
-   * route utilisateurs.
+   *
+   * Il n'administre PAS les comptes : il détenait « utilisateurs.gerer »
+   * uniquement parce que cette capacité commandait aussi le droit de fixer un
+   * objectif à un membre de son équipe, ce qui lui ouvrait l'écran des comptes
+   * par effet de bord. Depuis décembre 2026 l'encadrement a sa capacité,
+   * « objectifs.fixerAutrui », et l'administration reste à la direction.
    */
   RESPONSABLE_COMMERCIAL: [
     "clients.voirTous",
@@ -128,7 +140,7 @@ const MATRICE_PAR_DEFAUT: Record<RoleUtilisateur, Permission[]> = {
     "newsletters.creer",
     "newsletters.envoyer",
     "stats.globales",
-    "utilisateurs.gerer",
+    "objectifs.fixerAutrui",
   ],
 
   /**

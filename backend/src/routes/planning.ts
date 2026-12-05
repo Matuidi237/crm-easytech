@@ -915,7 +915,7 @@ planningRouter.post("/objectifs", async (req, res) => {
   const debut = jourCalendaire(debutDe(periode, dateDeRequete(corps.date)));
 
   const pourAutrui = !!corps.pourUtilisateurId && corps.pourUtilisateurId !== moi.id;
-  if (pourAutrui && !peut(moi.role, "utilisateurs.gerer")) {
+  if (pourAutrui && !peut(moi.role, "objectifs.fixerAutrui")) {
     return res.status(403).json({ error: "Votre rôle ne permet pas de fixer l'objectif d'un autre compte." });
   }
   /* Et pas à n'importe qui : un responsable commercial n'engage que les

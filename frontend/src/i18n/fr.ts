@@ -758,6 +758,9 @@ export const fr = {
   "perm.newsletters.envoyer.detail": "Déclenche l'envoi réel aux destinataires.",
   "perm.stats.globales.libelle": "Voir les statistiques",
   "perm.stats.globales.detail": "Chiffres du tableau de bord, limités au périmètre du compte.",
+  "perm.objectifs.fixerAutrui.libelle": "Fixer les objectifs de son équipe",
+  "perm.objectifs.fixerAutrui.detail":
+    "Engager un membre de son équipe sur un objectif qu'il ne peut ni modifier ni supprimer. Ne donne accès ni aux comptes ni aux permissions.",
   "perm.ventes.cout.libelle": "Renseigner le prix d'achat",
   "perm.ventes.cout.detail":
     "Voir et saisir le coût d'une commande, donc la marge et la commission qu'elle produit. À ne pas accorder aux commerciaux : ils en déduiraient leur propre rémunération.",

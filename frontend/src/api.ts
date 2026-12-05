@@ -38,6 +38,10 @@ export type Permission =
      distinctes : chiffrer est un travail, surveiller la file en est un autre,
      et les deux ne vont pas aux mêmes comptes. */
   | "cotations.traiter" | "cotations.affecter" | "cotations.superviser"
+  /* Fixer un objectif a quelqu'un d'autre que soi. Distincte de
+     « utilisateurs.gerer » : encadrer une equipe n'est pas administrer des
+     comptes, et le responsable commercial fait le premier sans le second. */
+  | "objectifs.fixerAutrui"
   | "utilisateurs.gerer" | "utilisateurs.gererAdmins" | "permissions.gerer";
 
 export type SessionUtilisateur = {
@@ -1038,7 +1042,7 @@ export async function enregistrerObjectif(objectif: {
   cibleRendezVous: number | null;
   note: string;
   /** Renseigné, l'objectif engage ce compte et non le sien. Le serveur exige
-      « utilisateurs.gerer » et vérifie que la cible est dans l'équipe. */
+      « objectifs.fixerAutrui » et vérifie que la cible est dans l'équipe. */
   pourUtilisateurId?: string;
 }) {
   const res = await authedFetch("/api/planning/objectifs", {

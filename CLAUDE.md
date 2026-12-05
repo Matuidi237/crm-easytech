@@ -166,10 +166,24 @@ défaut, donc une capacité nouvelle n'atteindrait jamais les rôles déjà
 surchargés en production et leurs tableaux de bord se videraient.
 
 **Un objectif fixé à autrui n'engage que les siens.** `POST /api/planning/objectifs`
-avec `pourUtilisateurId` exige `utilisateurs.gerer` ET l'appartenance à
+avec `pourUtilisateurId` exige `objectifs.fixerAutrui` ET l'appartenance à
 l'équipe du demandeur. La capacité dit qu'on peut fixer un objectif, elle ne
 dit pas à qui. L'enregistrement est un `upsert` : un seul objectif
 d'encadrement par période et par date de début, le réenregistrer le remplace.
+
+**Encadrer n'est pas administrer.** `objectifs.fixerAutrui` a été détachée de
+`utilisateurs.gerer` en décembre 2026. Une seule capacité portait les deux
+droits, si bien que le responsable commercial, qui doit engager ses vendeurs,
+recevait au passage l'écran des comptes dans son menu. Ne pas les refondre :
+le responsable commercial n'administre aucun compte, et la restriction « ceux
+de son équipe seulement » qui vivait dans la route utilisateurs n'a plus
+d'objet.
+
+Conséquence pour toute capacité qu'on scinde : la matrice par défaut vit dans
+le code, mais les **surcharges vivent en base et la remplacent**. Une migration
+SQL doit donc reporter la nouvelle capacité sur les rôles surchargés qui
+portaient l'ancienne, sinon ils perdent le droit sans que rien ne le dise.
+Voir `prisma/migrations/20261205090000_objectifs_fixer_autrui`.
 
 **Mise en service : quatre onglets, pour tous les rôles.** Tableau de bord,
 portefeuille client, cotations, ventes. Les trois premiers se lisent, le

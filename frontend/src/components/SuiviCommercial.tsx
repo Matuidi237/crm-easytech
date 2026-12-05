@@ -56,7 +56,7 @@ export default function SuiviCommercial({ id, nom }: { id: string; nom: string }
   const [envoi, setEnvoi] = useState(false);
   const [form, setForm] = useState(FORMULAIRE_VIDE);
 
-  const peutFixer = peut("utilisateurs.gerer");
+  const peutFixer = peut("objectifs.fixerAutrui");
 
   const recharger = useCallback(() => {
     fetchSuiviCommercial(id)

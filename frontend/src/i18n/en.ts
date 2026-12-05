@@ -756,6 +756,9 @@ export const en: Record<keyof typeof fr, string> = {
   "perm.newsletters.envoyer.detail": "Triggers the actual send to recipients.",
   "perm.stats.globales.libelle": "See the statistics",
   "perm.stats.globales.detail": "Dashboard figures, limited to the account's scope.",
+  "perm.objectifs.fixerAutrui.libelle": "Set the team's targets",
+  "perm.objectifs.fixerAutrui.detail":
+    "Commit a team member to a target they can neither edit nor delete. Grants no access to accounts or permissions.",
   "perm.ventes.cout.libelle": "Enter the purchase price",
   "perm.ventes.cout.detail":
     "View and enter the cost of an order, hence the margin and the commission it produces. Not for salespeople: they would work out their own pay from it.",

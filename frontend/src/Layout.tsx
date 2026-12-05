@@ -2,7 +2,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { useLangue, useLibelles } from "./i18n";
-import { administreLesComptes, navDe, piedDeMenuMinimal } from "./vues";
+import { navDe, piedDeMenuMinimal } from "./vues";
 import { ContexteEntete, type FilAriane } from "./ContexteEntete";
 import SelecteurLangue from "./components/SelecteurLangue";
 import Notifications from "./components/Notifications";
@@ -227,7 +227,7 @@ export default function Layout() {
                 <span>{t("nav.permissions")}</span>
               </NavLink>
             )}
-            {!piedMinimal && administreLesComptes(utilisateur?.role) && peut("utilisateurs.gerer") && (
+            {!piedMinimal && peut("utilisateurs.gerer") && (
               <NavLink
                 to="/utilisateurs"
                 title={replie ? t("nav.utilisateurs") : undefined}
