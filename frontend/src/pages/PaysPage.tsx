@@ -6,7 +6,6 @@ import { useFilAriane } from "../ContexteEntete";
 import { initiales } from "../initiales";
 import { CourbeEvolution } from "../components/Charts";
 import Encarts from "../components/Encarts";
-import BlocDepliable from "../components/BlocDepliable";
 import { IconAlert, IconAward, IconCoins, IconTrend, IconUsers } from "../components/Icons";
 
 /**
@@ -23,7 +22,7 @@ import { IconAlert, IconAward, IconCoins, IconTrend, IconUsers } from "../compon
  */
 export default function PaysPage() {
   const { iso } = useParams<{ iso: string }>();
-  const { t, nombre, montant, montantCompact, date, locale } = useLangue();
+  const { t, nombre, nombreCompact, montant, montantCompact, date, locale } = useLangue();
   const [fiche, setFiche] = useState<FichePays | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -227,20 +226,27 @@ export default function PaysPage() {
                           l'ordre visuel est inversé par la feuille de style :
                           écrire la valeur dans le « dt » aurait rendu la liste
                           incompréhensible à un lecteur d'écran. */}
+                      {/* Montants sans devise, et « CA » plutôt que « Chiffre
+                          d'affaires » : à trois compteurs par carte, « XAF »
+                          répété et un libellé long ne laissaient plus que sept
+                          pixels de marge, et un montant à sept chiffres
+                          débordait. La devise est dite une fois dans le
+                          sous-titre de la carte, le montant exact reste au
+                          survol. */}
                       <div>
-                        <dt>{t("rc.colCa")}</dt>
+                        <dt>{t("pays.mCa")}</dt>
                         <dd title={montant(c.chiffreAffaires)}>
-                          {c.chiffreAffaires === 0 ? "-" : montantCompact(c.chiffreAffaires)}
+                          {c.chiffreAffaires === 0 ? "-" : nombreCompact(c.chiffreAffaires)}
                         </dd>
                       </div>
                       <div>
-                        <dt>{t("rc.colBenefice")}</dt>
+                        <dt>{t("pays.mBenefice")}</dt>
                         <dd title={c.benefice === 0 ? undefined : montant(c.benefice)}>
-                          {c.benefice === 0 ? "-" : montantCompact(c.benefice)}
+                          {c.benefice === 0 ? "-" : nombreCompact(c.benefice)}
                         </dd>
                       </div>
                       <div>
-                        <dt>{t("rc.colVentes")}</dt>
+                        <dt>{t("pays.mVentes")}</dt>
                         <dd>{nombre(c.nbVentes)}</dd>
                       </div>
                     </dl>
@@ -251,87 +257,6 @@ export default function PaysPage() {
           </div>
         )}
       </div>
-
-      <BlocDepliable
-        titre={t("pays.clientsTitre")}
-        sousTitre={t("pays.clientsSousTitre")}
-        compteur={t("pays.nClients", { n: nombre(fiche.clients.length) })}
-      >
-        <div className="table-scroll">
-          <table className="table-nue">
-            <thead>
-              <tr>
-                <th>{t("rc.colClient")}</th>
-                <th className="num">{t("rc.colCa")}</th>
-                <th className="num">{t("rc.colBenefice")}</th>
-                <th className="num">{t("rc.colVentes")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {fiche.clients.map((c) => (
-                <tr key={c.id ?? c.nom}>
-                  <td className="td-strong">
-                    {/* Vers la liste filtrée sur son nom, et non vers une
-                        fiche : l'application n'a pas d'adresse par client, la
-                        fiche s'ouvre depuis la liste. C'est la convention
-                        qu'emploie déjà le contrôle des doublons. */}
-                    {c.id === null ? (
-                      c.nom
-                    ) : (
-                      <Link
-                        className="cp-lien"
-                        to={`/clients?recherche=${encodeURIComponent(c.nom)}`}
-                      >
-                        {c.nom}
-                      </Link>
-                    )}
-                  </td>
-                  <td className="num" title={montant(c.chiffreAffaires)}>
-                    {montantCompact(c.chiffreAffaires)}
-                  </td>
-                  <td className="num" title={montant(c.benefice)}>
-                    {c.benefice === 0 ? <span className="muted-3">-</span> : montantCompact(c.benefice)}
-                  </td>
-                  <td className="num">{nombre(c.nbVentes)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </BlocDepliable>
-
-      <BlocDepliable
-        titre={t("pays.produitsTitre")}
-        sousTitre={t("pays.produitsSousTitre")}
-        compteur={t("pays.nProduits", { n: nombre(fiche.produits.length) })}
-      >
-        <div className="table-scroll">
-          <table className="table-nue">
-            <thead>
-              <tr>
-                <th>{t("rc.colProduit")}</th>
-                <th className="num">{t("rc.colCa")}</th>
-                <th className="num">{t("rc.colBenefice")}</th>
-                <th className="num">{t("rc.colVentes")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {fiche.produits.map((p) => (
-                <tr key={p.produit}>
-                  <td className="td-strong">{p.produit}</td>
-                  <td className="num" title={montant(p.chiffreAffaires)}>
-                    {montantCompact(p.chiffreAffaires)}
-                  </td>
-                  <td className="num" title={montant(p.benefice)}>
-                    {p.benefice === 0 ? <span className="muted-3">-</span> : montantCompact(p.benefice)}
-                  </td>
-                  <td className="num">{nombre(p.nbVentes)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </BlocDepliable>
     </>
   );
 }

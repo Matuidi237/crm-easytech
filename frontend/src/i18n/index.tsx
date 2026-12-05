@@ -71,6 +71,13 @@ type ContexteLangue = {
    * accessible au survol.
    */
   montantCompact: (n: number) => string;
+  /**
+   * Le même abrégé, SANS la devise : « 31,5 M ». Pour les endroits où la
+   * devise est déjà annoncée une fois et où la répéter à chaque chiffre coûte
+   * la place qui manque, comme les trois compteurs d'une carte. À n'employer
+   * que là où l'unité est dite à côté, jamais pour un montant isolé.
+   */
+  nombreCompact: (n: number) => string;
   /** Montant exact avec sa devise : « 31 500 000 XAF ». */
   montant: (n: number) => string;
   /**
@@ -143,6 +150,7 @@ export function LangueProvider({ children }: { children: ReactNode }) {
       rang: (n) => `${n}${SUFFIXES[langue][categories.select(n)] ?? SUFFIXES[langue].other}`,
       montant: (n) => `${n.toLocaleString(locale)} XAF`,
       montantCompact: (n) => `${abrege.format(n)} XAF`,
+      nombreCompact: (n) => abrege.format(n),
       dateHeure: (iso) =>
         iso ? new Date(iso).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) : "",
       date: (iso) => (iso ? new Date(iso).toLocaleDateString(locale, { dateStyle: "medium" }) : ""),
@@ -175,6 +183,8 @@ const REPLI: ContexteLangue = {
   montant: (n) => `${n.toLocaleString(LOCALES.fr)} XAF`,
   montantCompact: (n) =>
     `${new Intl.NumberFormat(LOCALES_COMPACT.fr, { notation: "compact", maximumFractionDigits: 1 }).format(n)} XAF`,
+  nombreCompact: (n) =>
+    new Intl.NumberFormat(LOCALES_COMPACT.fr, { notation: "compact", maximumFractionDigits: 1 }).format(n),
   dateHeure: (iso) => (iso ? new Date(iso).toLocaleString(LOCALES.fr, { dateStyle: "medium", timeStyle: "short" }) : ""),
   date: (iso) => (iso ? new Date(iso).toLocaleDateString(LOCALES.fr, { dateStyle: "medium" }) : ""),
   locale: LOCALES.fr,

@@ -4935,7 +4935,7 @@ td.col-actions {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 16px 0 0;
-  padding: 12px 6px;
+  padding: 12px 2px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--surface-2);
@@ -4949,7 +4949,7 @@ td.col-actions {
   align-items: center;
   gap: 2px;
   min-width: 0;
-  padding: 0 6px;
+  padding: 0 4px;
 }
 
 /* Le séparateur en bordure et non en élément : une colonne vide n'existe pas,
