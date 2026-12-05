@@ -5913,6 +5913,43 @@ td.col-actions {
   background: var(--brand-100);
 }
 
+/* La barre de navigation de la grille en lecture : une semaine à la fois, et
+   de quoi passer à la suivante. */
+.grille-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.grille-nav-titre {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+  min-width: 190px;
+  text-align: center;
+}
+
+/* La même bande horaire, en lecture seule : le trait qui structure la grille
+   sans la cible de clic. Un responsable ne remplit pas la feuille de temps de
+   son commercial, la grille qu'il regarde ne doit donc rien proposer. */
+.cal-bande {
+  display: block;
+  width: 100%;
+  border-bottom: 1px solid var(--border);
+}
+
+.cal-temps-lecture .cal-event {
+  cursor: default;
+}
+
+/* Les jours ne sont plus des boutons ici : la tête garde sa mise en page sans
+   l'affordance. */
+.cal-temps-lecture .cal-jour-tete {
+  cursor: default;
+}
+
 .cal-event {
   position: absolute;
   padding: 3px 6px;
@@ -8832,6 +8869,181 @@ td.col-actions {
    Quatre blocs sous la fiche : ce qu on lui demande, ce qu il fait de ses
    journees, ce qu il attend des autres, ce qu il a en main.
    ======================================================================= */
+
+/* Les quatre tuiles du suivi ---------------------------------------------
+   En carré, et non en quatre blocs empilés : dépliés, ils occupaient quatre
+   écrans de hauteur et on ne savait plus ce que la fiche contenait sans tout
+   parcourir. */
+.suivi-tuiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.suivi-tuile {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+/* Le haut coloré porte le contenu, le pied blanc porte l'action : la
+   séparation dit ce qui se lit et ce qui se clique. */
+.suivi-tuile-haut {
+  flex: 1;
+  padding: 20px 20px 18px;
+  background: var(--tuile-fond);
+}
+
+.suivi-tuile-bleu {
+  --tuile-fond: #e3f1fb;
+  --tuile-pastille: #c3e0f4;
+  --tuile-encre: #14517c;
+}
+
+.suivi-tuile-ambre {
+  --tuile-fond: #fbeedd;
+  --tuile-pastille: #f5dcbd;
+  --tuile-encre: #7d5310;
+}
+
+.suivi-tuile-violet {
+  --tuile-fond: #ebe7f9;
+  --tuile-pastille: #dcd4f2;
+  --tuile-encre: #4b3d8f;
+}
+
+.suivi-tuile-vert {
+  --tuile-fond: #ddf1e8;
+  --tuile-pastille: #c5e6d7;
+  --tuile-encre: #1a6b50;
+}
+
+/* Une tuile sans contenu garde sa place mais perd sa couleur : le carré reste
+   lisible, et le vide se voit sans qu'on ait à l'ouvrir. */
+.suivi-tuile.vide .suivi-tuile-haut {
+  background: var(--surface-2);
+}
+
+.suivi-tuile.vide .suivi-pastille {
+  background: var(--viz-track);
+  color: var(--ink-3);
+}
+
+.suivi-tuile-titre {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.suivi-tuile-phrase {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.suivi-tuile-pastilles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 16px;
+}
+
+.suivi-pastille {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--tuile-pastille);
+  color: var(--tuile-encre);
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+/* Toute la barre est le bouton : une flèche de vingt pixels au coin d'une
+   carte se vise, elle ne se clique pas. */
+.suivi-tuile-pied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 18px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s ease;
+}
+
+.suivi-tuile-pied:hover {
+  background: var(--surface-2);
+}
+
+.suivi-tuile-fleche {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.suivi-tuile-pied:hover .suivi-tuile-fleche {
+  background: var(--brand-100);
+  transform: translateX(2px);
+}
+
+/* La fenêtre de prévisualisation. Plus large que les fenêtres de saisie :
+   elle porte des tableaux à cinq colonnes et une grille de sept jours. */
+.modal-forme.suivi-fenetre {
+  max-width: 1040px;
+}
+
+.suivi-fenetre-sous {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.suivi-fenetre-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* Le corps défile, la tête reste : une liste de quarante lignes ne doit pas
+   emporter le bouton de fermeture hors de l'écran. */
+.suivi-volet {
+  min-height: 180px;
+}
+
+.suivi-volet .table-scroll {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .suivi-tuiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .suivi-tuile-titre {
+    font-size: 19px;
+  }
+}
 
 /* Fenêtre « Fixer un objectif » -------------------------------------------
    Les deux classes dans le sélecteur, et non « .objectif-fenetre » seule : la

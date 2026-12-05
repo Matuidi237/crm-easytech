@@ -9,10 +9,11 @@ import {
 } from "../api";
 import { useAuth } from "../AuthContext";
 import { bornesDe } from "../periodes";
-import BlocDepliable from "./BlocDepliable";
 import { useLangue, type CleTraduction } from "../i18n";
+import { dureeLongue } from "../lib/activites";
+import GrilleSemaine from "./GrilleSemaine";
 import ListeDeroulante from "./ListeDeroulante";
-import { IconAlert, IconCheck, IconClose, IconPlus, IconSend } from "./Icons";
+import { IconAlert, IconArrowRight, IconCheck, IconClose, IconPlus, IconSend } from "./Icons";
 
 /** Date du jour au format attendu par un champ date, dans le fuseau local. */
 function aujourdhui() {
@@ -21,9 +22,55 @@ function aujourdhui() {
   return `${d.getFullYear()}-${mois}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** 540 devient « 09:00 ». */
-function heure(minutes: number) {
-  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+type Volet = "objectifs" | "agenda" | "cotations" | "portefeuille" | null;
+
+/**
+ * Une tuile du suivi : ce qu'elle garde, résumé, et de quoi l'ouvrir.
+ *
+ * Les pastilles ne décorent pas, elles annoncent le contenu : combien de
+ * créneaux, quelles périodes, quels statuts. Sans elles, quatre cartes
+ * identiques obligeraient à toutes les ouvrir pour savoir laquelle regarder.
+ */
+function Tuile({
+  ton,
+  titre,
+  phrase,
+  pastilles,
+  vide,
+  ouvrir,
+  libelleOuvrir,
+}: {
+  ton: "bleu" | "ambre" | "violet" | "vert";
+  titre: string;
+  phrase: string;
+  pastilles: string[];
+  vide: boolean;
+  ouvrir: () => void;
+  libelleOuvrir: string;
+}) {
+  return (
+    <article className={`suivi-tuile suivi-tuile-${ton}${vide ? " vide" : ""}`}>
+      <div className="suivi-tuile-haut">
+        <h3 className="suivi-tuile-titre">{titre}</h3>
+        <p className="suivi-tuile-phrase">{phrase}</p>
+        <div className="suivi-tuile-pastilles">
+          {pastilles.map((p) => (
+            <span className="suivi-pastille" key={p}>
+              {p}
+            </span>
+          ))}
+        </div>
+      </div>
+      {/* Toute la barre est le bouton, pas seulement la flèche : une cible de
+          vingt pixels au coin d'une carte se vise, elle ne se clique pas. */}
+      <button type="button" className="suivi-tuile-pied" onClick={ouvrir}>
+        <span>{libelleOuvrir}</span>
+        <span className="suivi-tuile-fleche" aria-hidden>
+          <IconArrowRight size={16} />
+        </span>
+      </button>
+    </article>
+  );
 }
 
 const FORMULAIRE_VIDE = {
@@ -59,6 +106,10 @@ export default function SuiviCommercial({ id, nom }: { id: string; nom: string }
   /* L'erreur du formulaire vit à part de celle du chargement : la première se
      corrige dans la fenêtre, la seconde dit que la page n'a pas de données. */
   const [erreurForme, setErreurForme] = useState<string | null>(null);
+  /* Quelle tuile est ouverte en prévisualisation. Une seule à la fois : ces
+     quatre vues répondent à quatre questions distinctes, les superposer ne
+     servirait qu'à les comparer, ce que personne ne fait. */
+  const [volet, setVolet] = useState<Volet>(null);
 
   const peutFixer = peut("objectifs.fixerAutrui");
 
@@ -73,16 +124,27 @@ export default function SuiviCommercial({ id, nom }: { id: string; nom: string }
     recharger();
   }, [recharger]);
 
-  /* Les créneaux arrivent à plat ; l'agenda se lit par journée. */
-  const journees = useMemo(() => {
-    const parJour = new Map<string, Suivi["agenda"]["creneaux"]>();
-    for (const c of suivi?.agenda.creneaux ?? []) {
-      const cle = c.jour.slice(0, 10);
-      if (!parJour.has(cle)) parJour.set(cle, []);
-      parJour.get(cle)!.push(c);
+  /* Échap ferme la surface ouverte, comme partout ailleurs dans l'outil. Le
+     formulaire passe avant la prévisualisation : il peut porter une saisie,
+     c'est donc lui qu'on cherche à quitter quand les deux sont montés. */
+  useEffect(() => {
+    if (!ouvert && !volet) return;
+    function auClavier(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      if (ouvert) fermerFormulaire();
+      else setVolet(null);
     }
-    return [...parJour.entries()];
-  }, [suivi]);
+    window.addEventListener("keydown", auClavier);
+    return () => window.removeEventListener("keydown", auClavier);
+  }, [ouvert, volet]);
+
+  /* Les heures posées sur la fenêtre de l'agenda, pour l'annoncer sur la
+     tuile : « 12 créneaux » ne dit pas si la semaine est pleine. */
+  const minutesAgenda = useMemo(
+    () =>
+      (suivi?.agenda.creneaux ?? []).reduce((s, c) => s + Math.max(0, c.finMinutes - c.debutMinutes), 0),
+    [suivi]
+  );
 
   /* « date » du contexte attend une chaîne ISO ; les bornes sont des objets
      Date construits en heure locale. Les convertir en ISO les ferait passer en
@@ -158,6 +220,61 @@ export default function SuiviCommercial({ id, nom }: { id: string; nom: string }
     }
   }
 
+  /* Les pastilles de chaque tuile. Calculées ici et non dans la tuile : seul
+     ce composant connaît la forme des données et la langue de la page. */
+  const resumeObjectifs = useMemo(() => {
+    if (!suivi) return [];
+    if (suivi.objectifs.length === 0) return [t("suivi.aucun")];
+    const periodes = [...new Set(suivi.objectifs.map((o) => o.periode))];
+    const encadrement = suivi.objectifs.filter((o) => o.fixeParEncadrement).length;
+    return [
+      ...periodes.map((p) => t(`periode.${p}` as CleTraduction)),
+      ...(encadrement > 0 ? [t("suivi.nParEncadrement", { n: nombre(encadrement) })] : []),
+    ];
+  }, [suivi, t, nombre]);
+
+  const resumeAgenda = useMemo(() => {
+    if (!suivi) return [];
+    const n = suivi.agenda.creneaux.length;
+    if (n === 0) return [t("suivi.aucun")];
+    const activites = [...new Set(suivi.agenda.creneaux.map((c) => c.activite))];
+    return [
+      n === 1 ? t("suivi.unCreneau") : t("suivi.nCreneaux", { n: nombre(n) }),
+      dureeLongue(minutesAgenda),
+      /* Deux activités nommées, puis un compte : au-delà, les pastilles
+         passent sur trois lignes et la tuile grandit au hasard du contenu. */
+      ...activites.slice(0, 2),
+      ...(activites.length > 2 ? [`+${activites.length - 2}`] : []),
+    ];
+  }, [suivi, minutesAgenda, t, nombre]);
+
+  const resumeCotations = useMemo(() => {
+    if (!suivi) return [];
+    if (suivi.cotations.length === 0) return [t("suivi.aucun")];
+    const retard = suivi.cotations.filter((c) => c.enRetard).length;
+    const statuts = [...new Set(suivi.cotations.map((c) => c.statut))];
+    return [
+      suivi.cotations.length === 1
+        ? t("suivi.uneCotation")
+        : t("suivi.nCotations", { n: nombre(suivi.cotations.length) }),
+      ...statuts.slice(0, 3).map((s) => t(`cot.statut.${s}` as CleTraduction)),
+      ...(retard > 0 ? [t("suivi.nEnRetard", { n: nombre(retard) })] : []),
+    ];
+  }, [suivi, t, nombre]);
+
+  const resumePortefeuille = useMemo(() => {
+    if (!suivi) return [];
+    if (suivi.portefeuille.clients.length === 0) return [t("suivi.aucun")];
+    const pays = [...new Set(suivi.portefeuille.clients.map((c) => c.pays).filter(Boolean))] as string[];
+    return [
+      suivi.portefeuille.total === 1
+        ? t("suivi.unClient")
+        : t("suivi.nClients", { n: nombre(suivi.portefeuille.total) }),
+      ...pays.slice(0, 3),
+      ...(pays.length > 3 ? [`+${pays.length - 3}`] : []),
+    ];
+  }, [suivi, t, nombre]);
+
   if (!suivi) {
     return erreur ? (
       <div className="alert alert-error">
@@ -171,6 +288,20 @@ export default function SuiviCommercial({ id, nom }: { id: string; nom: string }
 
   const libellePeriode = (p: PeriodeObjectif) => t(`periode.${p}` as CleTraduction);
   const libelleStatut = (s: StatutCotation) => t(`cot.statut.${s}` as CleTraduction);
+
+  /* La fenêtre reprend le titre et la phrase de sa tuile : on doit retrouver
+     d'où l'on vient, surtout quand quatre fenêtres se ressemblent. */
+  const TITRES: Record<NonNullable<Volet>, { titre: string; sous: string }> = {
+    objectifs: { titre: t("suivi.objectifsTitre"), sous: t("suivi.objectifsSousTitre") },
+    agenda: {
+      titre: t("suivi.agendaTitre"),
+      sous: t("suivi.agendaSousTitre", { debut: date(suivi.agenda.debut), fin: date(suivi.agenda.fin) }),
+    },
+    cotations: { titre: t("suivi.cotationsTitre"), sous: t("suivi.cotationsSousTitre") },
+    portefeuille: { titre: t("suivi.portefeuilleTitre"), sous: t("suivi.portefeuilleSousTitre2") },
+  };
+  const titreVolet = volet ? TITRES[volet].titre : "";
+  const sousTitreVolet = volet ? TITRES[volet].sous : "";
 
   return (
     <>
@@ -187,198 +318,105 @@ export default function SuiviCommercial({ id, nom }: { id: string; nom: string }
         </div>
       )}
 
-      {/* --- Objectifs, le seul bloc qu'on modifie ------------------------ */}
-      <div className="table-card">
-        <div className="card-head">
-          <div>
-            <div className="card-title">{t("suivi.objectifsTitre")}</div>
-            <div className="card-sub">{t("suivi.objectifsSousTitre")}</div>
-          </div>
-          {peutFixer && !ouvert && (
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setOuvert(true)}>
-              <IconPlus size={15} />
-              {t("suivi.fixer")}
-            </button>
-          )}
-        </div>
+      {/* Quatre tuiles plutôt que quatre blocs empilés. Déroulées, elles
+          occupaient quatre écrans de hauteur, si bien qu'on ne savait plus ce
+          que la fiche contenait sans tout parcourir. En carré, le suivi tient
+          d'un regard, et chaque tuile annonce ce qu'elle garde. */}
+      <div className="suivi-tuiles">
+        <Tuile
+          ton="bleu"
+          titre={t("suivi.objectifsTitre")}
+          phrase={t("suivi.objectifsSousTitre")}
+          pastilles={resumeObjectifs}
+          vide={suivi.objectifs.length === 0}
+          ouvrir={() => setVolet("objectifs")}
+          libelleOuvrir={t("suivi.ouvrir")}
+        />
+        <Tuile
+          ton="ambre"
+          titre={t("suivi.agendaTitre")}
+          phrase={t("suivi.agendaSousTitre", {
+            debut: date(suivi.agenda.debut),
+            fin: date(suivi.agenda.fin),
+          })}
+          pastilles={resumeAgenda}
+          vide={suivi.agenda.creneaux.length === 0}
+          ouvrir={() => setVolet("agenda")}
+          libelleOuvrir={t("suivi.ouvrir")}
+        />
+        <Tuile
+          ton="violet"
+          titre={t("suivi.cotationsTitre")}
+          phrase={t("suivi.cotationsSousTitre")}
+          pastilles={resumeCotations}
+          vide={suivi.cotations.length === 0}
+          ouvrir={() => setVolet("cotations")}
+          libelleOuvrir={t("suivi.ouvrir")}
+        />
+        <Tuile
+          ton="vert"
+          titre={t("suivi.portefeuilleTitre")}
+          phrase={t("suivi.portefeuilleSousTitre2")}
+          pastilles={resumePortefeuille}
+          vide={suivi.portefeuille.clients.length === 0}
+          ouvrir={() => setVolet("portefeuille")}
+          libelleOuvrir={t("suivi.ouvrir")}
+        />
+      </div>
 
-        {ouvert && (
-          /* En fenêtre et non déplié dans la carte : le formulaire poussait le
-             tableau des objectifs hors de l'écran, si bien qu'on fixait une
-             cible sans plus voir celles déjà posées. */
-          <div className="modal-backdrop" onClick={fermerFormulaire}>
-            <form
-              className="modal modal-forme objectif-fenetre"
-              onClick={(e) => e.stopPropagation()}
-              onSubmit={soumettre}
-              role="dialog"
-              aria-modal
-              aria-label={t("suivi.fixerA", { nom })}
-            >
-              <header className="modal-forme-tete">
-                <div>
-                  <h3>{t("suivi.fixerA", { nom })}</h3>
-                </div>
+      {/* --- La prévisualisation, une fenêtre par tuile ------------------- */}
+      {volet && (
+        <div className="modal-backdrop" onClick={() => setVolet(null)}>
+          <div
+            className="modal modal-forme suivi-fenetre"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal
+            aria-label={titreVolet}
+          >
+            <header className="modal-forme-tete">
+              <div>
+                <h3>{titreVolet}</h3>
+                <p className="suivi-fenetre-sous">{sousTitreVolet}</p>
+              </div>
+              <div className="suivi-fenetre-actions">
+                {volet === "objectifs" && peutFixer && (
+                  /* Le formulaire remplace la fenêtre au lieu de s'empiler
+                     dessus : deux surfaces modales superposées, on ne sait plus
+                     laquelle se ferme quand on appuie sur Échap. */
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => {
+                      setVolet(null);
+                      setOuvert(true);
+                    }}
+                  >
+                    <IconPlus size={15} />
+                    {t("suivi.fixer")}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="icon-btn"
-                  onClick={fermerFormulaire}
+                  onClick={() => setVolet(null)}
                   aria-label={t("commun.fermer")}
                 >
                   <IconClose size={18} />
                 </button>
-              </header>
-
-              <div className="modal-forme-corps">
-                <section className="bloc-saisie">
-                  <div className="field">
-                    <label htmlFor="suivi-titre">{t("suivi.titreObjectif")}</label>
-                    <input
-                      id="suivi-titre"
-                      value={form.titre}
-                      onChange={(e) => setForm((f) => ({ ...f, titre: e.target.value }))}
-                      placeholder={t("suivi.titrePlaceholder")}
-                      maxLength={120}
-                      autoFocus
-                    />
-                    <div className="field-hint">{t("suivi.titreAide")}</div>
-                  </div>
-                </section>
-
-                <section className="bloc-saisie">
-                  <h4 className="bloc-titre">{t("suivi.sectionPeriode")}</h4>
-                  <div className="form-grid">
-                    <div className="field">
-                      <label htmlFor="suivi-periode">{t("suivi.periode")}</label>
-                      <ListeDeroulante
-                        id="suivi-periode"
-                        valeur={libellePeriode(form.periode)}
-                        options={PERIODES.map(libellePeriode)}
-                        onChange={(l) =>
-                          setForm((f) => ({
-                            ...f,
-                            periode: PERIODES.find((p) => libellePeriode(p) === l) ?? "MOIS",
-                          }))
-                        }
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="suivi-date">{t("suivi.aPartirDu")}</label>
-                      <input
-                        id="suivi-date"
-                        type="date"
-                        value={form.date}
-                        onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-                        required
-                      />
-                    </div>
-                  </div>
-                  {/* Ce que le choix recouvre vraiment. « Trimestre » plus une
-                      date au 15 décembre donnait un objectif d'octobre à
-                      décembre, déjà écoulé aux deux tiers, et rien ne le
-                      disait avant de lire le taux d'atteinte. */}
-                  {bornes && (
-                    <p className="objectif-couverture">
-                      {t("suivi.couvre", { debut: jour(bornes.debut), fin: jour(bornes.fin) })}
-                      {ecoule !== null && ecoule > 0 && (
-                        <span className="objectif-ecoule">
-                          {" "}
-                          {t("suivi.dejaEcoule", { pct: nombre(ecoule) })}
-                        </span>
-                      )}
-                    </p>
-                  )}
-                </section>
-
-                <section className="bloc-saisie">
-                  <h4 className="bloc-titre">{t("suivi.sectionCibles")}</h4>
-                  <div className="form-grid form-grid-trois">
-                    <div className="field">
-                      <label htmlFor="suivi-ca">{t("suivi.cibleCa")}</label>
-                      <div className="champ-montant">
-                        <input
-                          id="suivi-ca"
-                          type="number"
-                          min={0}
-                          step={1}
-                          inputMode="numeric"
-                          value={form.cibleCaXAF}
-                          onChange={(e) => setForm((f) => ({ ...f, cibleCaXAF: e.target.value }))}
-                          placeholder="0"
-                          aria-describedby="suivi-ca-lu"
-                        />
-                        <span className="champ-suffixe">XAF</span>
-                      </div>
-                      {/* Le montant relu en toutes lettres abrégées : c'est le
-                          seul garde-fou contre un zéro de trop, que rien dans
-                          une suite de chiffres ne signale. */}
-                      <div className="field-hint" id="suivi-ca-lu">
-                        {caLu ?? t("suivi.cibleCaAide")}
-                      </div>
-                    </div>
-                    <div className="field">
-                      <label htmlFor="suivi-ventes">{t("suivi.cibleVentes")}</label>
-                      <input
-                        id="suivi-ventes"
-                        type="number"
-                        min={0}
-                        step={1}
-                        inputMode="numeric"
-                        value={form.cibleVentes}
-                        onChange={(e) => setForm((f) => ({ ...f, cibleVentes: e.target.value }))}
-                        placeholder="0"
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="suivi-rdv">{t("suivi.cibleRdv")}</label>
-                      <input
-                        id="suivi-rdv"
-                        type="number"
-                        min={0}
-                        step={1}
-                        inputMode="numeric"
-                        value={form.cibleRendezVous}
-                        onChange={(e) => setForm((f) => ({ ...f, cibleRendezVous: e.target.value }))}
-                        placeholder="0"
-                      />
-                    </div>
-                  </div>
-                  <p className="field-hint">{t("suivi.ciblesAide")}</p>
-                </section>
-
-                <p className="objectif-engagement">{t("suivi.engagement", { nom })}</p>
               </div>
+            </header>
 
-              <div className="modal-forme-pied">
-                {/* L'erreur dans le pied, près du bouton qui vient d'échouer.
-                    En haut de page, elle passait hors de l'écran dès que le
-                    formulaire était déroulé. */}
-                {erreurForme && (
-                  <span className="objectif-erreur">
-                    <IconAlert size={15} />
-                    {erreurForme}
-                  </span>
-                )}
-                <div className="form-actions">
-                  <button type="button" className="btn btn-ghost" onClick={fermerFormulaire}>
-                    <IconClose size={15} />
-                    {t("commun.annuler")}
-                  </button>
-                  <button type="submit" className="btn btn-primary" disabled={envoi}>
-                    <IconSend size={15} />
-                    {envoi ? t("ag.ajoutEnCours") : t("suivi.enregistrer")}
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {suivi.objectifs.length === 0 ? (
-          <p className="suivi-vide">{t("suivi.objectifsVide")}</p>
-        ) : (
-          <div className="table-scroll">
-            <table>
+            {/* Le corps défile, la tête et le pied restent : une liste de
+                quarante lignes ne doit pas emporter le bouton de fermeture
+                hors de l'écran. */}
+            <div className="modal-forme-corps suivi-volet">
+              {volet === "objectifs" &&
+                (suivi.objectifs.length === 0 ? (
+                  <p className="suivi-vide">{t("suivi.objectifsVide")}</p>
+                ) : (
+                  <div className="table-scroll">
+                    <table>
               <thead>
                 <tr>
                   <th>{t("suivi.periode")}</th>
@@ -416,63 +454,29 @@ export default function SuiviCommercial({ id, nom }: { id: string; nom: string }
               </tbody>
             </table>
           </div>
-        )}
-      </div>
+                ))}
 
-      {/* --- Agenda ------------------------------------------------------ */}
-      <BlocDepliable
-        titre={t("suivi.agendaTitre")}
-        sousTitre={t("suivi.agendaSousTitre", {
-          debut: date(suivi.agenda.debut),
-          fin: date(suivi.agenda.fin),
-        })}
-        compteur={
-          suivi.agenda.creneaux.length === 1
-            ? t("suivi.unCreneau")
-            : t("suivi.nCreneaux", { n: nombre(suivi.agenda.creneaux.length) })
-        }
-      >
+              {/* La vraie grille horaire, celle de son propre agenda, et non
+                  plus une liste d'heures. Une liste ne montre ni les trous ni
+                  les journées pleines, c'est-à-dire ce qu'un encadrant vient
+                  regarder. */}
+              {volet === "agenda" &&
+                (suivi.agenda.creneaux.length === 0 ? (
+                  <p className="suivi-vide">{t("suivi.agendaVide")}</p>
+                ) : (
+                  <GrilleSemaine
+                    debut={suivi.agenda.debut}
+                    fin={suivi.agenda.fin}
+                    creneaux={suivi.agenda.creneaux}
+                  />
+                ))}
 
-        {journees.length === 0 ? (
-          <p className="suivi-vide">{t("suivi.agendaVide")}</p>
-        ) : (
-          <ul className="suivi-agenda">
-            {journees.map(([jour, creneaux]) => (
-              <li key={jour}>
-                <span className="suivi-jour">{date(jour)}</span>
-                <ul className="suivi-creneaux">
-                  {creneaux.map((c) => (
-                    <li key={c.id}>
-                      <span className="suivi-heure">
-                        {heure(c.debutMinutes)} – {heure(c.finMinutes)}
-                      </span>
-                      <span className="suivi-activite">{c.activite}</span>
-                      {c.clientNom && <span className="suivi-sous">{c.clientNom}</span>}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        )}
-      </BlocDepliable>
-
-      {/* --- Demandes de cotation ---------------------------------------- */}
-      <BlocDepliable
-        titre={t("suivi.cotationsTitre")}
-        sousTitre={t("suivi.cotationsSousTitre")}
-        compteur={
-          suivi.cotations.length === 1
-            ? t("suivi.uneCotation")
-            : t("suivi.nCotations", { n: nombre(suivi.cotations.length) })
-        }
-      >
-
-        {suivi.cotations.length === 0 ? (
-          <p className="suivi-vide">{t("suivi.cotationsVide")}</p>
-        ) : (
-          <div className="table-scroll">
-            <table>
+              {volet === "cotations" &&
+                (suivi.cotations.length === 0 ? (
+                  <p className="suivi-vide">{t("suivi.cotationsVide")}</p>
+                ) : (
+                  <div className="table-scroll">
+                    <table>
               <thead>
                 <tr>
                   <th>{t("cot.colReference")}</th>
@@ -502,25 +506,14 @@ export default function SuiviCommercial({ id, nom }: { id: string; nom: string }
               </tbody>
             </table>
           </div>
-        )}
-      </BlocDepliable>
+                ))}
 
-      {/* --- Portefeuille ------------------------------------------------ */}
-      <BlocDepliable
-        titre={t("suivi.portefeuilleTitre")}
-        sousTitre={t("suivi.portefeuilleSousTitre2")}
-        compteur={
-          suivi.portefeuille.total === 1
-            ? t("suivi.unClient")
-            : t("suivi.nClients", { n: nombre(suivi.portefeuille.total) })
-        }
-      >
-
-        {suivi.portefeuille.clients.length === 0 ? (
-          <p className="suivi-vide">{t("suivi.portefeuilleVide")}</p>
-        ) : (
-          <div className="table-scroll">
-            <table>
+              {volet === "portefeuille" &&
+                (suivi.portefeuille.clients.length === 0 ? (
+                  <p className="suivi-vide">{t("suivi.portefeuilleVide")}</p>
+                ) : (
+                  <div className="table-scroll">
+                    <table>
               <thead>
                 <tr>
                   <th>{t("fc.colClient")}</th>
@@ -543,8 +536,183 @@ export default function SuiviCommercial({ id, nom }: { id: string; nom: string }
               </tbody>
             </table>
           </div>
-        )}
-      </BlocDepliable>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {ouvert && (
+        /* En fenêtre et non déplié dans la carte : le formulaire poussait le
+           tableau des objectifs hors de l'écran, si bien qu'on fixait une
+           cible sans plus voir celles déjà posées. */
+        <div className="modal-backdrop" onClick={fermerFormulaire}>
+          <form
+            className="modal modal-forme objectif-fenetre"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={soumettre}
+            role="dialog"
+            aria-modal
+            aria-label={t("suivi.fixerA", { nom })}
+          >
+            <header className="modal-forme-tete">
+              <div>
+                <h3>{t("suivi.fixerA", { nom })}</h3>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={fermerFormulaire}
+                aria-label={t("commun.fermer")}
+              >
+                <IconClose size={18} />
+              </button>
+            </header>
+
+            <div className="modal-forme-corps">
+              <section className="bloc-saisie">
+                <div className="field">
+                  <label htmlFor="suivi-titre">{t("suivi.titreObjectif")}</label>
+                  <input
+                    id="suivi-titre"
+                    value={form.titre}
+                    onChange={(e) => setForm((f) => ({ ...f, titre: e.target.value }))}
+                    placeholder={t("suivi.titrePlaceholder")}
+                    maxLength={120}
+                    autoFocus
+                  />
+                  <div className="field-hint">{t("suivi.titreAide")}</div>
+                </div>
+              </section>
+
+              <section className="bloc-saisie">
+                <h4 className="bloc-titre">{t("suivi.sectionPeriode")}</h4>
+                <div className="form-grid">
+                  <div className="field">
+                    <label htmlFor="suivi-periode">{t("suivi.periode")}</label>
+                    <ListeDeroulante
+                      id="suivi-periode"
+                      valeur={libellePeriode(form.periode)}
+                      options={PERIODES.map(libellePeriode)}
+                      onChange={(l) =>
+                        setForm((f) => ({
+                          ...f,
+                          periode: PERIODES.find((p) => libellePeriode(p) === l) ?? "MOIS",
+                        }))
+                      }
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="suivi-date">{t("suivi.aPartirDu")}</label>
+                    <input
+                      id="suivi-date"
+                      type="date"
+                      value={form.date}
+                      onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
+                      required
+                    />
+                  </div>
+                </div>
+                {/* Ce que le choix recouvre vraiment. « Trimestre » plus une
+                    date au 15 décembre donnait un objectif d'octobre à
+                    décembre, déjà écoulé aux deux tiers, et rien ne le
+                    disait avant de lire le taux d'atteinte. */}
+                {bornes && (
+                  <p className="objectif-couverture">
+                    {t("suivi.couvre", { debut: jour(bornes.debut), fin: jour(bornes.fin) })}
+                    {ecoule !== null && ecoule > 0 && (
+                      <span className="objectif-ecoule">
+                        {" "}
+                        {t("suivi.dejaEcoule", { pct: nombre(ecoule) })}
+                      </span>
+                    )}
+                  </p>
+                )}
+              </section>
+
+              <section className="bloc-saisie">
+                <h4 className="bloc-titre">{t("suivi.sectionCibles")}</h4>
+                <div className="form-grid form-grid-trois">
+                  <div className="field">
+                    <label htmlFor="suivi-ca">{t("suivi.cibleCa")}</label>
+                    <div className="champ-montant">
+                      <input
+                        id="suivi-ca"
+                        type="number"
+                        min={0}
+                        step={1}
+                        inputMode="numeric"
+                        value={form.cibleCaXAF}
+                        onChange={(e) => setForm((f) => ({ ...f, cibleCaXAF: e.target.value }))}
+                        placeholder="0"
+                        aria-describedby="suivi-ca-lu"
+                      />
+                      <span className="champ-suffixe">XAF</span>
+                    </div>
+                    {/* Le montant relu en toutes lettres abrégées : c'est le
+                        seul garde-fou contre un zéro de trop, que rien dans
+                        une suite de chiffres ne signale. */}
+                    <div className="field-hint" id="suivi-ca-lu">
+                      {caLu ?? t("suivi.cibleCaAide")}
+                    </div>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="suivi-ventes">{t("suivi.cibleVentes")}</label>
+                    <input
+                      id="suivi-ventes"
+                      type="number"
+                      min={0}
+                      step={1}
+                      inputMode="numeric"
+                      value={form.cibleVentes}
+                      onChange={(e) => setForm((f) => ({ ...f, cibleVentes: e.target.value }))}
+                      placeholder="0"
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="suivi-rdv">{t("suivi.cibleRdv")}</label>
+                    <input
+                      id="suivi-rdv"
+                      type="number"
+                      min={0}
+                      step={1}
+                      inputMode="numeric"
+                      value={form.cibleRendezVous}
+                      onChange={(e) => setForm((f) => ({ ...f, cibleRendezVous: e.target.value }))}
+                      placeholder="0"
+                    />
+                  </div>
+                </div>
+                <p className="field-hint">{t("suivi.ciblesAide")}</p>
+              </section>
+
+              <p className="objectif-engagement">{t("suivi.engagement", { nom })}</p>
+            </div>
+
+            <div className="modal-forme-pied">
+              {/* L'erreur dans le pied, près du bouton qui vient d'échouer.
+                  En haut de page, elle passait hors de l'écran dès que le
+                  formulaire était déroulé. */}
+              {erreurForme && (
+                <span className="objectif-erreur">
+                  <IconAlert size={15} />
+                  {erreurForme}
+                </span>
+              )}
+              <div className="form-actions">
+                <button type="button" className="btn btn-ghost" onClick={fermerFormulaire}>
+                  <IconClose size={15} />
+                  {t("commun.annuler")}
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={envoi}>
+                  <IconSend size={15} />
+                  {envoi ? t("ag.ajoutEnCours") : t("suivi.enregistrer")}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
     </>
   );
 }
