@@ -19,6 +19,7 @@ import {
   valeurPonderee,
 } from "../lib/pipeline.js";
 import { peut, perimetreClients } from "../lib/permissions.js";
+import { perimetreVendeurs } from "../lib/perimetreVentes.js";
 import { chercherDoublon } from "./clients.js";
 import { fenetreDe, partEcoulee } from "../lib/periodes.js";
 
@@ -1519,6 +1520,136 @@ commercialRouter.post("/ventes", async (req, res) => {
 });
 
 /** Annule une vente saisie par erreur, à condition qu'elle soit la sienne. */
+/**
+ * Correction d'une ligne de commande déjà enregistrée.
+ *
+ * Une saisie se trompe : un chiffre inversé dans un prix, une quantité, une
+ * nature cochée trop vite. Jusqu'ici la seule issue était de supprimer la
+ * ligne et de la ressaisir, ce qui obligeait à retaper la référence Zoho et
+ * faisait perdre la date d'enregistrement.
+ *
+ * Qui corrige : le vendeur sur sa propre ligne, et l'encadrant sur celles de
+ * son équipe. Le périmètre est celui qui sert partout ailleurs, et il teste le
+ * rôle, non une capacité : une capacité nouvelle n'atteindrait jamais les
+ * rôles déjà surchargés en production.
+ *
+ * Ce qui ne se corrige PAS ici : le prix d'achat, qui a sa propre capacité et
+ * son propre écran, et le vendeur, qui changerait la commission de deux
+ * personnes à la fois.
+ */
+commercialRouter.patch("/ventes/:id", async (req, res) => {
+  const moi = req.utilisateur!;
+  const corps = req.body as {
+    produit?: string;
+    nature?: string;
+    quantite?: number;
+    prixVente?: number;
+    dateVente?: string;
+  };
+
+  const vente = await prisma.vente.findUnique({
+    where: { id: req.params.id },
+    select: {
+      id: true,
+      vendeurId: true,
+      commissionVerseeLe: true,
+      quantite: true,
+      prixVente: true,
+      nature: true,
+    },
+  });
+  /* 404 et non 403 : on ne confirme pas l'existence d'une vente hors de son
+     périmètre. */
+  if (!vente) return res.status(404).json({ error: "Vente introuvable." });
+
+  if (vente.vendeurId !== moi.id) {
+    const equipe = await perimetreVendeurs(moi);
+    /* « null » signifie « aucune restriction », donc la direction. Une vente
+       dont le vendeur a été supprimé n'appartient à l'équipe de personne :
+       seule la direction peut encore la corriger. */
+    const autorise =
+      equipe === null
+        ? true
+        : vente.vendeurId !== null &&
+          (await prisma.utilisateur.findFirst({
+            where: { AND: [{ id: vente.vendeurId }, equipe] },
+            select: { id: true },
+          })) !== null;
+    if (!autorise) return res.status(404).json({ error: "Vente introuvable." });
+  }
+
+  /* Même règle que la suppression : une commission versée a quitté l'outil, et
+     changer le montant après coup ferait mentir un paiement réel. */
+  if (vente.commissionVerseeLe) {
+    return res.status(409).json({
+      error:
+        "Cette vente a déjà donné lieu au versement d'une commission, elle ne peut plus être modifiée.",
+    });
+  }
+
+  const donnees: Prisma.VenteUpdateInput = {};
+
+  if (corps.produit !== undefined) {
+    const produit = corps.produit.trim();
+    if (!produit) return res.status(400).json({ error: "Le produit ou service est obligatoire." });
+    donnees.produit = produit;
+  }
+
+  if (corps.nature !== undefined) {
+    if (corps.nature !== "MATERIEL" && corps.nature !== "SERVICE") {
+      return res.status(400).json({ error: "Précisez matériel ou service." });
+    }
+    donnees.nature = corps.nature;
+  }
+
+  if (corps.quantite !== undefined) {
+    const quantite = Number(corps.quantite);
+    if (!Number.isInteger(quantite) || quantite < 1) {
+      return res.status(400).json({ error: "La quantité doit être un entier d'au moins 1." });
+    }
+    donnees.quantite = quantite;
+  }
+
+  if (corps.prixVente !== undefined) {
+    const prixVente = montantValide(corps.prixVente);
+    if (prixVente === null) return res.status(400).json({ error: "Le prix de vente est invalide." });
+    donnees.prixVente = new Prisma.Decimal(prixVente);
+  }
+
+  if (corps.dateVente !== undefined) {
+    const d = new Date(corps.dateVente);
+    if (Number.isNaN(d.getTime())) return res.status(400).json({ error: "La date est invalide." });
+    const finDuJour = new Date();
+    finDuJour.setHours(23, 59, 59, 999);
+    if (d > finDuJour) {
+      return res.status(400).json({ error: "Une commande ne peut pas être datée dans le futur." });
+    }
+    donnees.dateVente = d;
+  }
+
+  if (Object.keys(donnees).length === 0) {
+    return res.status(400).json({ error: "Rien à modifier." });
+  }
+
+  const misAJour = await prisma.vente.update({
+    where: { id: vente.id },
+    select: {
+      id: true,
+      dateVente: true,
+      clientNom: true,
+      produit: true,
+      nature: true,
+      quantite: true,
+      prixVente: true,
+      prixAchat: true,
+      referenceCommande: true,
+    },
+    data: donnees,
+  });
+
+  res.json({ ok: true, vente: misAJour });
+});
+
 commercialRouter.delete("/ventes/:id", async (req, res) => {
   const moi = req.utilisateur!;
   const vente = await prisma.vente.findFirst({

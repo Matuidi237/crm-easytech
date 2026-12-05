@@ -743,6 +743,7 @@ directionRouter.get("/commercial/:id", async (req, res) => {
       quantite: true,
       prixAchat: true,
       prixVente: true,
+      referenceCommande: true,
       commissionVerseeLe: true,
     },
   });
@@ -792,6 +793,13 @@ directionRouter.get("/commercial/:id", async (req, res) => {
       quantite: v.quantite,
       montant: Math.round(montant),
       benefice: marge === null ? null : Math.round(marge),
+      /* Ce qu'il faut pour rouvrir la ligne en correction : la nature fixe le
+         taux, le prix unitaire est ce qui se saisit, et la référence identifie
+         le document d'origine. Sans eux, le formulaire d'édition s'ouvrirait
+         vide et ferait ressaisir ce qui est déjà juste. */
+      nature: v.nature,
+      prixVente: Number(v.prixVente),
+      referenceCommande: v.referenceCommande,
       /* Commission ligne à ligne : c'est ainsi qu'elle se vérifie. Un total
          seul ne se conteste pas, et une commission se conteste. Jamais nulle
          désormais : son assiette est le montant vendu, connu dès la saisie. */

@@ -1303,6 +1303,20 @@ export const fr = {
   "couleur.VIOLET": "Violet",
   /* --------------------------------- Commandes validées et prix d'achat */
   "ve.aChiffrer": "À chiffrer",
+  "hv.corriger": "Corriger cette ligne",
+  "hv.corrigerLigne": "Corriger la ligne {produit}",
+  "hv.prixUnitaire": "Prix unitaire",
+  "hv.totalLigne": "Total de la ligne ",
+  "hv.natureAide": "Elle fixe le taux de commission.",
+  "hv.consequence":
+    "Corriger cette ligne recalcule le chiffre d'affaires, la marge et la commission de cette vente. Le client et la référence du document ne se changent pas ici.",
+  "hv.enregistree": "La ligne a été corrigée.",
+  "hv.produitRequis": "Le produit ou service est obligatoire.",
+  "hv.quantiteInvalide": "La quantité doit être un entier d'au moins 1.",
+  "hv.prixInvalide": "Le prix de vente est invalide.",
+  "hv.verrou": "Commission versée",
+  "hv.verrouInfo":
+    "La commission de cette vente a été versée : la ligne ne peut plus être modifiée, sans quoi un paiement réel perdrait sa justification.",
   "ve.commandesTitre": "Vos commandes",
   "ve.nouvelleCommande": "Enregistrer une commande",
   "ve.modifierCommande": "Commande",

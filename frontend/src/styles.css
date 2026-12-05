@@ -8870,6 +8870,341 @@ td.col-actions {
    journees, ce qu il attend des autres, ce qu il a en main.
    ======================================================================= */
 
+/* Historique des ventes ---------------------------------------------------
+   Pas un tableau : une liste groupée par mois. Les colonnes restent alignées
+   par une grille commune à l'en-tête et aux lignes, sans bordures ni fonds
+   alternés. Ce qui compte, le client, le montant, le bénéfice, porte l'encre
+   sombre ; la référence, la quantité et la commission reculent. */
+.hv {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+/* La grille, déclarée une fois : l'en-tête des colonnes et chaque ligne la
+   partagent, sinon rien ne s'aligne. */
+.hv-colonnes,
+.hv-ligne {
+  display: grid;
+  grid-template-columns:
+    minmax(140px, 1.6fr) minmax(130px, 1.5fr) 56px minmax(92px, 0.9fr)
+    minmax(104px, 0.9fr) minmax(92px, 0.8fr) 36px;
+  gap: 14px;
+  align-items: center;
+}
+
+.hv-tete {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.hv-tete-nom {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ink);
+  text-transform: capitalize;
+}
+
+/* Le compteur en pastille, comme le « 05 » d'une colonne de tâches. */
+.hv-tete-compte {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Le total du mois pousse à droite : c'est le chiffre qu'on cherche en
+   parcourant un historique. */
+.hv-tete-total {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.hv-tete-alerte {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.hv-colonnes {
+  padding: 12px 14px 6px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.hv-colonnes .num {
+  text-align: right;
+}
+
+.hv-lignes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hv-ligne {
+  padding: 11px 14px;
+  border-radius: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.hv-ligne:first-child {
+  border-top: 0;
+}
+
+.hv-ligne:hover {
+  background: var(--surface-2);
+}
+
+.hv-client {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hv-client-nom {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* La date et la référence en seconde ligne, pâles : on les consulte, on ne
+   les balaie pas. */
+.hv-sous {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hv-produit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hv-produit-nom {
+  font-size: 13px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hv-nature {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: var(--surface-2);
+  color: var(--ink-3);
+  border: 1px solid var(--border);
+}
+
+/* Les colonnes chiffrées alignées à droite, en-tête compris : alignées à
+   gauche, l'intitulé « Montant » flottait au-dessus du vide et les chiffres
+   ne se comparaient plus d'une ligne à l'autre. */
+.hv-qte,
+.hv-montant,
+.hv-commission {
+  text-align: right;
+}
+
+.hv-qte,
+.hv-commission {
+  font-size: 13px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lisible par un lecteur d'écran, invisible à l'œil : sert aux intitulés que
+   l'espace ne permet pas d'écrire mais qu'il ne faut pas perdre. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Le montant est la raison d'être de la ligne : seul chiffre en encre pleine
+   et en gras. */
+.hv-montant {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.hv-benefice {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Le bénéfice en pastille, comme une priorité : sa couleur dit le signe, et
+   « à chiffrer » occupe la même place au lieu d'un tiret muet. */
+.hv-pastille {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hv-pastille-positif {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.hv-pastille-negatif {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.hv-pastille-attente {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.hv-action {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Le bouton n'apparaît qu'au survol de sa ligne, comme la rangée d'actions
+   d'une liste de tâches : une colonne de crayons tirerait l'œil plus que les
+   chiffres qu'elle accompagne. Il reste atteignable au clavier, où le focus
+   le fait réapparaître. */
+.hv-editer {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+.hv-ligne:hover .hv-editer,
+.hv-editer:focus-visible {
+  opacity: 1;
+}
+
+.hv-editer:hover {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--ink);
+}
+
+/* Une ligne commissionnée ne se corrige plus : on le dit, plutôt que de
+   laisser découvrir le refus au moment d'enregistrer. */
+.hv-verrou {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.modal-forme.vente-correction {
+  max-width: 560px;
+}
+
+.hv-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--brand-100);
+  font-size: 13px;
+  color: var(--brand-700);
+}
+
+.hv-total strong {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  /* Sous cette largeur, sept colonnes ne tiennent plus : la ligne se replie en
+     deux rangées plutôt que de rétrécir chaque cellule jusqu'à l'illisible. */
+  .hv-colonnes {
+    display: none;
+  }
+
+  .hv-ligne {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "client montant action"
+      "produit benefice action";
+    row-gap: 6px;
+  }
+
+  .hv-client {
+    grid-area: client;
+  }
+
+  .hv-produit {
+    grid-area: produit;
+  }
+
+  .hv-montant {
+    grid-area: montant;
+    text-align: right;
+  }
+
+  .hv-benefice {
+    grid-area: benefice;
+  }
+
+  .hv-action {
+    grid-area: action;
+  }
+
+  .hv-qte,
+  .hv-commission {
+    display: none;
+  }
+
+  .hv-editer {
+    opacity: 1;
+  }
+}
+
 /* Les quatre tuiles du suivi ---------------------------------------------
    En carré, et non en quatre blocs empilés : dépliés, ils occupaient quatre
    écrans de hauteur et on ne savait plus ce que la fiche contenait sans tout

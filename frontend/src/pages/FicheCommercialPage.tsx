@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { FicheCommercial, fetchFicheCommercial } from "../api";
 import { useLangue, useLibelles } from "../i18n";
@@ -23,14 +23,22 @@ export default function FicheCommercialPage() {
   const [fiche, setFiche] = useState<FicheCommercial | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
-  useEffect(() => {
+  /* Extrait du montage pour être rappelable : corriger une ligne de vente
+     change tous les chiffres du haut, pas seulement la liste. Sans remise à
+     null de la fiche, le rechargement se fait sans vider l'écran, ce qui
+     évite un clignotement après une correction. */
+  const charger = useCallback(() => {
     if (!id) return;
-    setFiche(null);
     setErreur(null);
     fetchFicheCommercial(id)
       .then(setFiche)
       .catch((e) => setErreur(e.message));
   }, [id]);
+
+  useEffect(() => {
+    setFiche(null);
+    charger();
+  }, [charger]);
 
   /* Le retour et le nom remontent dans la barre du haut, dont la moitié gauche
      est libre sur cette page. Appelé avant tout retour anticipé : c'est un
@@ -176,7 +184,17 @@ export default function FicheCommercialPage() {
           l'historique des ventes, qui occupait un bloc dépliable à part : ce
           sont cinq choses à consulter chez la même personne, et les ranger
           dans deux dispositifs différents obligeait à chercher. */}
-      {id && <SuiviCommercial id={id} nom={m.nomComplet} ventes={fiche.ventes} />}
+      {id && (
+        <SuiviCommercial
+          id={id}
+          nom={m.nomComplet}
+          ventes={fiche.ventes}
+          /* Une ligne corrigée déplace le chiffre d'affaires, la marge, la
+             commission et la courbe : c'est toute la fiche qu'il faut relire,
+             pas seulement la liste. */
+          onVenteModifiee={charger}
+        />
+      )}
     </>
   );
 }

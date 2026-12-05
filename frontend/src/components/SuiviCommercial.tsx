@@ -7,12 +7,15 @@ import {
   VenteCommercial,
   enregistrerObjectif,
   fetchSuiviCommercial,
+  modifierVente,
+  type NatureVente,
 } from "../api";
 import { useAuth } from "../AuthContext";
 import { bornesDe } from "../periodes";
 import { useLangue, type CleTraduction } from "../i18n";
 import { dureeLongue } from "../lib/activites";
 import GrilleSemaine from "./GrilleSemaine";
+import HistoriqueVentes from "./HistoriqueVentes";
 import ListeDeroulante from "./ListeDeroulante";
 import { IconAlert, IconArrowRight, IconCheck, IconClose, IconInbox, IconPlus, IconSend } from "./Icons";
 
@@ -79,6 +82,14 @@ function Tuile({
   );
 }
 
+const FORMULAIRE_VENTE_VIDE = {
+  produit: "",
+  nature: "MATERIEL" as NatureVente,
+  quantite: "1",
+  prixVente: "",
+  dateVente: "",
+};
+
 const FORMULAIRE_VIDE = {
   titre: "",
   periode: "MOIS" as PeriodeObjectif,
@@ -104,6 +115,7 @@ export default function SuiviCommercial({
   id,
   nom,
   ventes,
+  onVenteModifiee,
 }: {
   id: string;
   nom: string;
@@ -112,6 +124,8 @@ export default function SuiviCommercial({
      seconde requête ici pour des lignes déjà chargées aurait doublé le trafic
      pour rien. */
   ventes: VenteCommercial[];
+  /** Recharge la fiche : un prix corrigé déplace tous les totaux au-dessus. */
+  onVenteModifiee: () => void;
 }) {
   const { t, nombre, montant, montantCompact, date, dateHeure, locale } = useLangue();
   const { peut } = useAuth();
@@ -128,6 +142,12 @@ export default function SuiviCommercial({
      quatre vues répondent à quatre questions distinctes, les superposer ne
      servirait qu'à les comparer, ce que personne ne fait. */
   const [volet, setVolet] = useState<Volet>(null);
+  /* La ligne en cours de correction. Le formulaire remplace la fenêtre de
+     l'historique plutôt que de s'empiler dessus : deux surfaces modales
+     superposées, on ne sait plus laquelle se ferme. */
+  const [venteEnEdition, setVenteEnEdition] = useState<VenteCommercial | null>(null);
+  const [formVente, setFormVente] = useState(FORMULAIRE_VENTE_VIDE);
+  const [erreurVente, setErreurVente] = useState<string | null>(null);
 
   const peutFixer = peut("objectifs.fixerAutrui");
 
@@ -201,6 +221,60 @@ export default function SuiviCommercial({
     const n = Number(brut);
     return Number.isFinite(n) && n > 0 ? montantCompact(n) : null;
   }, [form.cibleCaXAF, montantCompact]);
+
+  /* Le formulaire se remplit de la ligne choisie, et se vide en partant. */
+  useEffect(() => {
+    if (!venteEnEdition) return;
+    setFormVente({
+      produit: venteEnEdition.produit,
+      nature: venteEnEdition.nature ?? "MATERIEL",
+      quantite: String(venteEnEdition.quantite),
+      /* Le prix unitaire, pas le montant de la ligne : c'est ce qui se saisit,
+         et le montant s'en déduit. Les afficher l'un pour l'autre ferait
+         multiplier le total par la quantité à chaque correction. */
+      prixVente: venteEnEdition.prixVente !== undefined ? String(venteEnEdition.prixVente) : "",
+      dateVente: venteEnEdition.dateVente.slice(0, 10),
+    });
+    setErreurVente(null);
+  }, [venteEnEdition]);
+
+  const totalLigne = useMemo(() => {
+    const q = Number(formVente.quantite);
+    const p = Number(formVente.prixVente);
+    return Number.isFinite(q) && Number.isFinite(p) && q > 0 && p >= 0 ? q * p : null;
+  }, [formVente.quantite, formVente.prixVente]);
+
+  async function soumettreVente(e: FormEvent) {
+    e.preventDefault();
+    if (!venteEnEdition) return;
+    const quantite = Number(formVente.quantite);
+    const prixVente = Number(formVente.prixVente);
+    if (!formVente.produit.trim()) return setErreurVente(t("hv.produitRequis"));
+    if (!Number.isInteger(quantite) || quantite < 1) return setErreurVente(t("hv.quantiteInvalide"));
+    if (!Number.isFinite(prixVente) || prixVente < 0) return setErreurVente(t("hv.prixInvalide"));
+
+    setErreurVente(null);
+    setEnvoi(true);
+    try {
+      await modifierVente(venteEnEdition.id, {
+        produit: formVente.produit.trim(),
+        nature: formVente.nature,
+        quantite,
+        prixVente,
+        dateVente: formVente.dateVente,
+      });
+      setSucces(t("hv.enregistree"));
+      setVenteEnEdition(null);
+      /* La fiche entière se recharge : corriger un prix change le chiffre
+         d'affaires, la marge, la commission et la courbe, pas seulement la
+         ligne. Rafraîchir la seule liste afficherait des totaux faux. */
+      onVenteModifiee();
+    } catch (err) {
+      setErreurVente((err as Error).message);
+    } finally {
+      setEnvoi(false);
+    }
+  }
 
   async function soumettre(e: FormEvent) {
     e.preventDefault();
@@ -608,61 +682,152 @@ export default function SuiviCommercial({
                     </p>
                   </div>
                 ) : (
-                  <div className="table-scroll">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>{t("fc.colDate")}</th>
-                          <th>{t("fc.colClient")}</th>
-                          <th>{t("fc.colProduit")}</th>
-                          <th className="num">{t("fc.colQuantite")}</th>
-                          <th className="num">{t("fc.colMontant")}</th>
-                          <th className="num">{t("fc.colBenefice")}</th>
-                          <th className="num">{t("fc.colCommission")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {ventes.map((v) => (
-                          <tr key={v.id}>
-                            <td data-label={t("fc.colDate")}>{dateHeure(v.dateVente)}</td>
-                            <td className="td-strong td-main" data-label={t("fc.colClient")}>
-                              {v.clientNom}
-                            </td>
-                            <td data-label={t("fc.colProduit")}>{v.produit}</td>
-                            <td className="num" data-label={t("fc.colQuantite")}>
-                              {nombre(v.quantite)}
-                            </td>
-                            <td className="num" data-label={t("fc.colMontant")} title={montant(v.montant)}>
-                              {montantCompact(v.montant)}
-                            </td>
-                            {/* Null quand la direction n'a pas encore renseigné
-                                le prix d'achat : on l'écrit, plutôt que
-                                d'afficher un zéro qui se lirait comme une vente
-                                sans marge. */}
-                            <td
-                              className={`num ${
-                                v.benefice === null ? "" : v.benefice >= 0 ? "num-positif" : "num-negatif"
-                              }`}
-                              data-label={t("fc.colBenefice")}
-                              title={v.benefice === null ? undefined : montant(v.benefice)}
-                            >
-                              {v.benefice === null ? (
-                                <span className="muted-3">{t("ve.aChiffrer")}</span>
-                              ) : (
-                                `${v.benefice >= 0 ? "+" : ""}${montantCompact(v.benefice)}`
-                              )}
-                            </td>
-                            <td className="num" data-label={t("fc.colCommission")}>
-                              <span title={montant(v.commission)}>{montantCompact(v.commission)}</span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <HistoriqueVentes
+                    ventes={ventes}
+                    onEditer={(v) => {
+                      setVolet(null);
+                      setVenteEnEdition(v);
+                    }}
+                  />
                 ))}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* --- Correction d'une ligne de commande -------------------------- */}
+      {venteEnEdition && (
+        <div className="modal-backdrop" onClick={() => setVenteEnEdition(null)}>
+          <form
+            className="modal modal-forme vente-correction"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={soumettreVente}
+            role="dialog"
+            aria-modal
+            aria-label={t("hv.corriger")}
+          >
+            <header className="modal-forme-tete">
+              <div>
+                <h3>{t("hv.corriger")}</h3>
+                {/* Ce qui n'est pas modifiable ici, dit tout de suite : le
+                    client et la référence identifient le document d'origine,
+                    les changer reviendrait à enregistrer une autre vente. */}
+                <p className="suivi-fenetre-sous">
+                  {venteEnEdition.clientNom}
+                  {venteEnEdition.referenceCommande ? ` · ${venteEnEdition.referenceCommande}` : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setVenteEnEdition(null)}
+                aria-label={t("commun.fermer")}
+              >
+                <IconClose size={18} />
+              </button>
+            </header>
+
+            <div className="modal-forme-corps">
+              <div className="field">
+                <label htmlFor="hv-produit">{t("fc.colProduit")}</label>
+                <input
+                  id="hv-produit"
+                  value={formVente.produit}
+                  onChange={(e) => setFormVente((f) => ({ ...f, produit: e.target.value }))}
+                  maxLength={160}
+                  autoFocus
+                />
+              </div>
+
+              <div className="form-grid">
+                <div className="field">
+                  <label htmlFor="hv-nature">{t("ve.nature")}</label>
+                  <ListeDeroulante
+                    id="hv-nature"
+                    valeur={t(`nature.${formVente.nature}` as CleTraduction)}
+                    options={[t("nature.MATERIEL"), t("nature.SERVICE")]}
+                    onChange={(l) =>
+                      setFormVente((f) => ({
+                        ...f,
+                        nature: l === t("nature.SERVICE") ? "SERVICE" : "MATERIEL",
+                      }))
+                    }
+                  />
+                  {/* La nature fixe le taux de commission : la changer n'est
+                      pas un détail de libellé. */}
+                  <div className="field-hint">{t("hv.natureAide")}</div>
+                </div>
+                <div className="field">
+                  <label htmlFor="hv-date">{t("fc.colDate")}</label>
+                  <input
+                    id="hv-date"
+                    type="date"
+                    value={formVente.dateVente}
+                    onChange={(e) => setFormVente((f) => ({ ...f, dateVente: e.target.value }))}
+                  />
+                </div>
+              </div>
+
+              <div className="form-grid">
+                <div className="field">
+                  <label htmlFor="hv-quantite">{t("fc.colQuantite")}</label>
+                  <input
+                    id="hv-quantite"
+                    type="number"
+                    min={1}
+                    step={1}
+                    inputMode="numeric"
+                    value={formVente.quantite}
+                    onChange={(e) => setFormVente((f) => ({ ...f, quantite: e.target.value }))}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="hv-prix">{t("hv.prixUnitaire")}</label>
+                  <div className="champ-montant">
+                    <input
+                      id="hv-prix"
+                      type="number"
+                      min={0}
+                      step={1}
+                      inputMode="numeric"
+                      value={formVente.prixVente}
+                      onChange={(e) => setFormVente((f) => ({ ...f, prixVente: e.target.value }))}
+                    />
+                    <span className="champ-suffixe">XAF</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Le total recalculé en direct : c'est lui qui part dans le
+                  chiffre d'affaires, et la seule façon de voir qu'un zéro de
+                  trop s'est glissé dans le prix. */}
+              <p className="hv-total">
+                {t("hv.totalLigne")}
+                <strong>{totalLigne === null ? "-" : montant(totalLigne)}</strong>
+              </p>
+
+              <p className="objectif-engagement">{t("hv.consequence")}</p>
+            </div>
+
+            <div className="modal-forme-pied objectif-fenetre">
+              {erreurVente && (
+                <span className="objectif-erreur">
+                  <IconAlert size={15} />
+                  {erreurVente}
+                </span>
+              )}
+              <div className="form-actions">
+                <button type="button" className="btn btn-ghost" onClick={() => setVenteEnEdition(null)}>
+                  <IconClose size={15} />
+                  {t("commun.annuler")}
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={envoi}>
+                  <IconSend size={15} />
+                  {envoi ? t("ag.ajoutEnCours") : t("commun.enregistrer")}
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
       )}
 

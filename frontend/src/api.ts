@@ -1806,6 +1806,32 @@ export async function creerCommande(commande: NouvelleCommande) {
   return res.json() as Promise<CommandeEnregistree>;
 }
 
+/**
+ * Corrige une ligne de commande déjà enregistrée.
+ *
+ * Seuls les champs transmis changent. Le prix d'achat n'est pas de la partie,
+ * il a sa propre capacité et son propre écran ; le vendeur non plus, le
+ * changer déplacerait la commission de deux personnes à la fois.
+ */
+export async function modifierVente(
+  id: string,
+  champs: {
+    produit?: string;
+    nature?: NatureVente;
+    quantite?: number;
+    prixVente?: number;
+    dateVente?: string;
+  }
+) {
+  const res = await authedFetch(`/api/commercial/ventes/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(champs),
+  });
+  if (!res.ok) throw new Error((await res.json()).error ?? "Erreur lors de la modification.");
+  return res.json();
+}
+
 export async function supprimerVente(id: string) {
   const res = await authedFetch(`/api/commercial/ventes/${id}`, { method: "DELETE" });
   if (!res.ok) throw new Error((await res.json()).error ?? "Erreur lors de la suppression.");
@@ -1889,6 +1915,9 @@ export type VenteCommercial = {
   /** Taux appliqué à cette ligne, barème de sa nature ou taux négocié. */
   tauxPct?: number;
   quantite: number;
+  /** Prix unitaire, ce qui se saisit. « montant » en est le produit par la
+      quantité. Présent sur les vues qui permettent de corriger la ligne. */
+  prixVente?: number;
   montant: number;
   /**
    * Null tant que la direction n'a pas renseigné le prix d'achat.

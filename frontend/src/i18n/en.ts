@@ -1301,6 +1301,20 @@ export const en: Record<keyof typeof fr, string> = {
   "couleur.VIOLET": "Purple",
   /* --------------------------------- Validated orders and purchase cost */
   "ve.aChiffrer": "Not costed",
+  "hv.corriger": "Correct this line",
+  "hv.corrigerLigne": "Correct the {produit} line",
+  "hv.prixUnitaire": "Unit price",
+  "hv.totalLigne": "Line total ",
+  "hv.natureAide": "It sets the commission rate.",
+  "hv.consequence":
+    "Correcting this line recomputes the revenue, margin and commission of this sale. The client and the document reference cannot be changed here.",
+  "hv.enregistree": "The line has been corrected.",
+  "hv.produitRequis": "The product or service is required.",
+  "hv.quantiteInvalide": "The quantity must be a whole number of at least 1.",
+  "hv.prixInvalide": "The sale price is invalid.",
+  "hv.verrou": "Commission paid",
+  "hv.verrouInfo":
+    "The commission on this sale has been paid: the line can no longer be changed, or a real payment would lose its justification.",
   "ve.commandesTitre": "Your orders",
   "ve.nouvelleCommande": "Record an order",
   "ve.modifierCommande": "Order",
