@@ -31,25 +31,53 @@ export default function HistoriqueVentes({
 }) {
   const { t, nombre, montant, montantCompact, date, locale } = useLangue();
 
-  /* Groupées par mois, du plus récent au plus ancien. Les ventes arrivent
-     déjà triées, on conserve donc l'ordre d'apparition au lieu de retrier. */
+  /* Deux niveaux : le mois, puis la COMMANDE.
+     Une commande est un document Zoho, et il porte jusqu'à cinquante lignes.
+     Les afficher à plat obligeait à reconstituer de tête ce qu'un seul
+     document contenait, et à additionner soi-même pour savoir ce que le
+     client avait commandé ce jour-là. Il n'y a pas d'entité « commande » en
+     base, exprès : les lignes d'un même document partagent leur référence, ce
+     qui suffit à les regrouper. C'est déjà ainsi que l'écran de saisie les
+     présente au commercial.
+
+     Les ventes arrivent déjà triées, on conserve donc l'ordre d'apparition. */
   const mois = useMemo(() => {
-    const groupes = new Map<string, VenteCommercial[]>();
+    const parMois = new Map<string, VenteCommercial[]>();
     for (const v of ventes) {
       const cle = v.dateVente.slice(0, 7);
-      if (!groupes.has(cle)) groupes.set(cle, []);
-      groupes.get(cle)!.push(v);
+      if (!parMois.has(cle)) parMois.set(cle, []);
+      parMois.get(cle)!.push(v);
     }
-    return [...groupes.entries()].map(([cle, lignes]) => ({
-      cle,
-      libelle: new Date(`${cle}-01T00:00:00`).toLocaleDateString(locale, {
-        month: "long",
-        year: "numeric",
-      }),
-      lignes,
-      total: lignes.reduce((s, v) => s + v.montant, 0),
-      aChiffrer: lignes.filter((v) => v.benefice === null).length,
-    }));
+
+    return [...parMois.entries()].map(([cle, lignesDuMois]) => {
+      const parCommande = new Map<string, VenteCommercial[]>();
+      for (const v of lignesDuMois) {
+        /* Sans référence, la ligne est sa propre commande : regrouper tous les
+           orphelins ensemble inventerait un document qui n'existe pas. */
+        const ref = v.referenceCommande ?? `sans:${v.id}`;
+        if (!parCommande.has(ref)) parCommande.set(ref, []);
+        parCommande.get(ref)!.push(v);
+      }
+
+      return {
+        cle,
+        libelle: new Date(`${cle}-01T00:00:00`).toLocaleDateString(locale, {
+          month: "long",
+          year: "numeric",
+        }),
+        commandes: [...parCommande.entries()].map(([ref, lignes]) => ({
+          cle: ref,
+          reference: lignes[0].referenceCommande ?? null,
+          clientNom: lignes[0].clientNom,
+          dateVente: lignes[0].dateVente,
+          lignes,
+          total: lignes.reduce((s, v) => s + v.montant, 0),
+        })),
+        nbLignes: lignesDuMois.length,
+        total: lignesDuMois.reduce((s, v) => s + v.montant, 0),
+        aChiffrer: lignesDuMois.filter((v) => v.benefice === null).length,
+      };
+    });
   }, [ventes, locale]);
 
   return (
@@ -61,7 +89,7 @@ export default function HistoriqueVentes({
               ligne à ligne était la seule façon de l'obtenir. */}
           <header className="hv-tete">
             <span className="hv-tete-nom">{m.libelle}</span>
-            <span className="hv-tete-compte">{nombre(m.lignes.length)}</span>
+            <span className="hv-tete-compte">{nombre(m.nbLignes)}</span>
             <span className="hv-tete-total" title={montant(m.total)}>
               {montantCompact(m.total)}
             </span>
@@ -82,20 +110,52 @@ export default function HistoriqueVentes({
             <span />
           </div>
 
-          <ul className="hv-lignes">
-            {m.lignes.map((v) => {
-              const verrouillee = Boolean(v.commissionVerseeLe);
-              return (
-                <li className="hv-ligne" key={v.id}>
-                  <span className="hv-client">
-                    <span className="hv-client-nom">{v.clientNom}</span>
-                    <span className="hv-sous">
-                      {date(v.dateVente)}
-                      {v.referenceCommande ? ` · ${v.referenceCommande}` : ""}
-                    </span>
+          {m.commandes.map((cmd) => (
+            <div className="hv-commande" key={cmd.cle}>
+              {/* L'en-tête n'apparaît que pour une commande à plusieurs
+                  lignes. Au-dessus d'une ligne unique, il répéterait le client
+                  et le total juste en dessous, et ajouterait un niveau de
+                  lecture pour rien. */}
+              {cmd.lignes.length > 1 && (
+                <div className="hv-commande-tete">
+                  <span className="hv-commande-client">{cmd.clientNom}</span>
+                  {cmd.reference && <span className="hv-commande-ref">{cmd.reference}</span>}
+                  <span className="hv-commande-date">{date(cmd.dateVente)}</span>
+                  <span className="hv-commande-compte">
+                    {t("hv.nLignes", { n: nombre(cmd.lignes.length) })}
                   </span>
+                  <span className="hv-commande-total" title={montant(cmd.total)}>
+                    {montantCompact(cmd.total)}
+                  </span>
+                </div>
+              )}
 
-                  <span className="hv-produit">
+              <ul className={`hv-lignes${cmd.lignes.length > 1 ? " hv-lignes-groupees" : ""}`}>
+                {cmd.lignes.map((v, i) => {
+                  const verrouillee = Boolean(v.commissionVerseeLe);
+                  const seule = cmd.lignes.length === 1;
+                  return (
+                    <li className="hv-ligne" key={v.id}>
+                      {/* Dans une commande groupée, le client, la référence et
+                          la date sont déjà en tête : répéter le produit ici
+                          l'écrivait deux fois sur la même ligne. Reste un
+                          repère de rang, qui situe la ligne dans le document
+                          sans rien redire. */}
+                      <span className="hv-client">
+                        {seule ? (
+                          <>
+                            <span className="hv-client-nom">{v.clientNom}</span>
+                            <span className="hv-sous">
+                              {date(v.dateVente)}
+                              {v.referenceCommande ? ` · ${v.referenceCommande}` : ""}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="hv-rang">{t("hv.ligneN", { n: nombre(i + 1) })}</span>
+                        )}
+                      </span>
+
+                      <span className="hv-produit">
                     <span className="hv-produit-nom">{v.produit}</span>
                     {v.nature && (
                       <span className={`hv-nature hv-nature-${v.nature.toLowerCase()}`}>
@@ -155,12 +215,14 @@ export default function HistoriqueVentes({
                       >
                         <IconEdit size={15} />
                       </button>
-                    )}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </section>
       ))}
     </div>

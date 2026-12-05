@@ -8956,6 +8956,58 @@ td.col-actions {
   padding: 0;
 }
 
+/* Une commande à plusieurs lignes : son en-tête porte le client, la référence
+   et le total du document, ses lignes se décalent sous lui. Une commande à
+   ligne unique n'a pas d'en-tête et ne se décale pas, sinon chaque vente
+   gagnerait un niveau de lecture pour rien. */
+.hv-commande-tete {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding: 9px 14px 7px;
+}
+
+.hv-commande-client {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.hv-commande-ref {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.hv-commande-date,
+.hv-commande-compte {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.hv-commande-total {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Le filet à gauche rattache visuellement les lignes à leur commande, sans
+   boîte ni fond : c'est le trait le plus discret qui dise « ceci appartient à
+   cela ». */
+.hv-lignes-groupees {
+  margin-left: 14px;
+  padding-left: 12px;
+  border-left: 2px solid var(--border);
+}
+
+.hv-lignes-groupees .hv-ligne:first-child {
+  border-top: 0;
+}
+
 .hv-ligne {
   padding: 11px 14px;
   border-radius: 10px;
@@ -8995,11 +9047,25 @@ td.col-actions {
   text-overflow: ellipsis;
 }
 
+/* Le rang d'une ligne dans sa commande : un repère, pas une donnée. */
+.hv-rang {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
 .hv-produit {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
+}
+
+/* Dans une commande groupée, le produit devient ce qui distingue les lignes :
+   il reprend l'encre du titre, que la première colonne ne porte plus. */
+.hv-lignes-groupees .hv-produit-nom {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .hv-produit-nom {

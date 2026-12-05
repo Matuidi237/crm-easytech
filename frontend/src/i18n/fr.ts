@@ -1303,6 +1303,8 @@ export const fr = {
   "couleur.VIOLET": "Violet",
   /* --------------------------------- Commandes validées et prix d'achat */
   "ve.aChiffrer": "À chiffrer",
+  "hv.nLignes": "{n} lignes",
+  "hv.ligneN": "Ligne {n}",
   "hv.corriger": "Corriger cette ligne",
   "hv.corrigerLigne": "Corriger la ligne {produit}",
   "hv.prixUnitaire": "Prix unitaire",

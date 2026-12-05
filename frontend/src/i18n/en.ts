@@ -1301,6 +1301,8 @@ export const en: Record<keyof typeof fr, string> = {
   "couleur.VIOLET": "Purple",
   /* --------------------------------- Validated orders and purchase cost */
   "ve.aChiffrer": "Not costed",
+  "hv.nLignes": "{n} lines",
+  "hv.ligneN": "Line {n}",
   "hv.corriger": "Correct this line",
   "hv.corrigerLigne": "Correct the {produit} line",
   "hv.prixUnitaire": "Unit price",
