@@ -3,17 +3,12 @@ import { useParams } from "react-router-dom";
 import { FicheCommercial, fetchFicheCommercial } from "../api";
 import { useLangue, useLibelles } from "../i18n";
 import { useFilAriane } from "../ContexteEntete";
-import { EvolutionMensuelle } from "../components/Charts";
+import { CourbeEvolution } from "../components/Charts";
 import SuiviCommercial from "../components/SuiviCommercial";
 import BlocDepliable from "../components/BlocDepliable";
-import { IconAlert, IconCoins, IconInbox, IconTrend } from "../components/Icons";
-
-function initiales(nom: string) {
-  const mots = nom.trim().split(/\s+/).filter(Boolean);
-  if (mots.length === 0) return "?";
-  if (mots.length === 1) return mots[0].slice(0, 2).toUpperCase();
-  return (mots[0][0] + mots[mots.length - 1][0]).toUpperCase();
-}
+import Encarts from "../components/Encarts";
+import { initiales } from "../initiales";
+import { IconAlert, IconAward, IconCoins, IconInbox, IconTrend } from "../components/Icons";
 
 /**
  * Fiche d'un commercial.
@@ -103,74 +98,52 @@ export default function FicheCommercialPage() {
         )}
       </div>
 
-      <div className="stat-grid stat-grid-trois">
-        <div className="stat stat-riche">
-          <div className="stat-riche-haut">
-            <div style={{ minWidth: 0 }}>
-              <div className="stat-label">{t("fc.ca")}</div>
-              <div className="stat-riche-valeur" title={montant(fiche.chiffreAffaires)}>
-                {montantCompact(fiche.chiffreAffaires)}
-              </div>
-            </div>
-            <div className="stat-icone" style={{ background: "#e2f4f1", color: "#0c8074" }}>
-              <IconTrend size={21} />
-            </div>
-          </div>
-          <div className="stat-riche-bas">
-            <span className="stat-note">
-              {fiche.nbVentes === 1
+      {/* Les mêmes encarts que le pilotage et la fiche d'un marché : un
+          responsable passe de l'un à l'autre, et trois écrans qui montrent des
+          chiffres de vente dans trois dessins différents l'obligent à relire à
+          chaque fois ce qu'il sait déjà. */}
+      <Encarts
+        encarts={[
+          {
+            cle: "ca",
+            ton: "bleu",
+            label: t("fc.ca"),
+            valeur: montantCompact(fiche.chiffreAffaires),
+            titre: montant(fiche.chiffreAffaires),
+            note:
+              fiche.nbVentes === 1
                 ? t("fc.caNoteUn")
-                : t("fc.caNote", { n: nombre(fiche.nbVentes), clients: nombre(fiche.nbClients) })}
-            </span>
-          </div>
-        </div>
-
-        <div className="stat stat-riche">
-          <div className="stat-riche-haut">
-            <div style={{ minWidth: 0 }}>
-              <div className="stat-label">{t("fc.benefice")}</div>
-              <div
-                className={`stat-riche-valeur ${fiche.benefice >= 0 ? "" : "valeur-negative"}`}
-                title={montant(fiche.benefice)}
-              >
-                {montantCompact(fiche.benefice)}
-              </div>
-            </div>
-            <div className="stat-icone" style={{ background: "#eeebfa", color: "#5b4bc4" }}>
-              <IconCoins size={21} />
-            </div>
-          </div>
-          <div className="stat-riche-bas">
-            <span className="stat-note">{t("fc.beneficeNote", { marge: fiche.margePct })}</span>
-          </div>
-        </div>
-
-        <div className="stat stat-riche">
-          <div className="stat-riche-haut">
-            <div style={{ minWidth: 0 }}>
-              <div className="stat-label">{t("fc.commissions")}</div>
-              <div className="stat-riche-valeur" title={montant(fiche.commissions)}>
-                {montantCompact(fiche.commissions)}
-              </div>
-            </div>
-            <div className="stat-icone" style={{ background: "#fcf2e0", color: "#9e6b06" }}>
-              <IconCoins size={21} />
-            </div>
-          </div>
-          <div className="stat-riche-bas">
-            {/* Un taux négocié remplace la grille : l'afficher à côté d'elle
-                laisserait croire que les deux s'additionnent. */}
-            <span className="stat-note">
-              {m.tauxNegociePct !== null
+                : t("fc.caNote", { n: nombre(fiche.nbVentes), clients: nombre(fiche.nbClients) }),
+            icone: IconTrend,
+          },
+          {
+            cle: "benefice",
+            ton: "vert",
+            label: t("fc.benefice"),
+            valeur: montantCompact(fiche.benefice),
+            titre: montant(fiche.benefice),
+            note: t("fc.beneficeNote", { marge: fiche.margePct }),
+            icone: IconCoins,
+          },
+          {
+            cle: "commissions",
+            ton: "ambre",
+            label: t("fc.commissions"),
+            valeur: montantCompact(fiche.commissions),
+            titre: montant(fiche.commissions),
+            /* Un taux négocié remplace la grille : l'afficher à côté d'elle
+               laisserait croire que les deux s'additionnent. */
+            note:
+              m.tauxNegociePct !== null
                 ? t("fc.commissionsNote", { taux: nombre(m.tauxNegociePct) })
                 : t("fc.commissionsBareme", {
                     materiel: nombre(m.bareme.MATERIEL),
                     service: nombre(m.bareme.SERVICE),
-                  })}
-            </span>
-          </div>
-        </div>
-      </div>
+                  }),
+            icone: IconAward,
+          },
+        ]}
+      />
 
       {fiche.nbVentes > 0 && (
         <div className="card">
@@ -180,7 +153,11 @@ export default function FicheCommercialPage() {
               <div className="card-sub">{t("fc.evolutionSousTitre")}</div>
             </div>
           </div>
-          <EvolutionMensuelle
+          {/* Graduée en montants, comme la fiche d'un marché : sans échelle
+              écrite, la courbe situe les mois les uns par rapport aux autres
+              mais il faut survoler pour savoir de combien. */}
+          <CourbeEvolution
+            formatValeur={(v) => montantCompact(v)}
             points={fiche.parMois.map((p) => ({
               ...p,
               libelle: new Date(`${p.mois}-01T00:00:00`).toLocaleDateString(locale, { month: "short" }),

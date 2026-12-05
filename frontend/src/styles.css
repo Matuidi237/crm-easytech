@@ -8833,10 +8833,66 @@ td.col-actions {
    journees, ce qu il attend des autres, ce qu il a en main.
    ======================================================================= */
 
-.suivi-forme {
-  padding: 4px 0 18px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 4px;
+/* Fenêtre « Fixer un objectif » -------------------------------------------
+   Les deux classes dans le sélecteur, et non « .objectif-fenetre » seule : la
+   largeur type de « .modal-forme » est déclarée plus bas dans la feuille, et à
+   spécificité égale c'est la dernière qui gagne. */
+.modal-forme.objectif-fenetre {
+  max-width: 620px;
+}
+
+/* Ce que la période choisie recouvre réellement. Sur fond, et non en simple
+   ligne d'aide : c'est une conséquence du choix qu'on vient de faire, pas un
+   commentaire sur un champ. */
+.objectif-couverture {
+  margin: 14px 0 0;
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: var(--brand-100);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--brand-700);
+}
+
+/* La part déjà écoulée en ambre : ce n'est pas une faute, c'est une
+   information qui doit arrêter le regard avant la validation. */
+.objectif-ecoule {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.objectif-engagement {
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+/* Le pied porte l'erreur à gauche et les boutons à droite. Sans « auto » sur
+   les actions, un pied sans erreur collerait les boutons à gauche. */
+.objectif-fenetre .modal-forme-pied {
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.objectif-fenetre .form-actions {
+  margin-left: auto;
+}
+
+.objectif-erreur {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--danger);
+  min-width: 0;
 }
 
 .suivi-vide {
