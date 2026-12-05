@@ -1641,6 +1641,7 @@ export const en: Record<keyof typeof fr, string> = {
   "pays.deplace": "Not assigned",
   "pays.deplaceInfo": "They sold on this market without being assigned to it.",
   "pays.partMarche": "{pct}% of the market",
+  "pays.partCle": "share",
   "pays.derniereLe": "Last sale on {date}",
   "pays.ouvrirFiche": "Open their record",
   "pays.clientsTitre": "Customers of the market",

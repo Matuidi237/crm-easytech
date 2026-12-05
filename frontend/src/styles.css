@@ -4783,66 +4783,120 @@ td.col-actions {
 
 /* Grille auto-ajustée plutôt qu'un nombre fixe de colonnes : un marché porte
    un seul vendeur ou huit, et une rangée de cartes étirées sur toute la largeur
-   pour un seul nom se lit comme une erreur d'affichage. */
+   pour un seul nom se lit comme une erreur d'affichage.
+
+   Le minimum tient à la rangée de mesures : sous 268px, « 342,9 M » et son
+   libellé ne tiennent plus dans un tiers de carte. */
 .vendeurs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+  gap: 18px;
   padding: 4px 0 2px;
 }
 
 .vendeur {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 18px;
   background: var(--surface);
+  overflow: hidden;
+}
+
+/* Le bandeau, qui porte l'action et rien d'autre. Dégradé des deux paliers
+   clairs de la marque : la carte doit se reconnaître comme un objet de cet
+   outil, pas comme une vignette importée d'ailleurs. */
+.vendeur-banniere {
+  height: 84px;
+  background: linear-gradient(135deg, var(--brand-200), var(--brand-100) 62%, var(--surface-2));
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 12px;
+}
+
+.vendeur-ouvrir {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.vendeur-ouvrir:hover {
+  background: var(--ink-2);
+}
+
+/* La marge haute négative remonte le corps sous le bandeau : c'est ce qui fait
+   chevaucher l'avatar, sans position absolue, donc sans hauteur à maintenir à
+   la main quand le nom passe sur deux lignes. */
+.vendeur-corps {
+  display: flex;
+  flex-direction: column;
+  padding: 0 18px 18px;
+  margin-top: -26px;
+  /* Positionné pour passer AU-DESSUS du bandeau. Sans cela l'avatar, qui n'est
+     qu'un bloc ordinaire, se faisait recouvrir par le bandeau dès que celui-ci
+     portait « position », et on n'en voyait que le bas. */
+  position: relative;
 }
 
 .vendeur-tete {
   display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  min-width: 0;
+}
+
+.vendeur-avatar {
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  /* Fond plein et non le palier clair de la marque : posé sur un bandeau de la
+     même famille, un avatar pâle disparaissait dedans. */
+  background: linear-gradient(145deg, var(--brand), var(--brand-700));
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  /* L'anneau est de la couleur de la carte et non un trait : il sépare le
+     visage du bandeau sans ajouter une ligne de plus au dessin. */
+  box-shadow: 0 0 0 4px var(--surface);
+}
+
+.vendeur-jauge {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
+  flex: 1;
   min-width: 0;
+  padding-bottom: 6px;
 }
 
-.vendeur-ident {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.vendeur-nom {
-  font-size: 14px;
-  font-weight: 650;
-  color: var(--ink-1);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.vendeur-role {
-  font-size: 11.5px;
+.vendeur-jauge-cle {
+  font-size: 10.5px;
   color: var(--ink-3);
 }
 
-.vendeur-ca {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--ink-1);
+.vendeur-jauge-val {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-}
-
-.vendeur-part {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
 }
 
 .vendeur-rail {
+  display: block;
   height: 6px;
   border-radius: 999px;
   background: var(--viz-track);
@@ -4850,58 +4904,76 @@ td.col-actions {
 }
 
 .vendeur-barre {
+  display: block;
   height: 100%;
   border-radius: 999px;
-  background: var(--brand);
+  background: linear-gradient(90deg, var(--brand-400), var(--brand));
   /* Une part nulle garde un trait visible : sans lui, la barre disparaît et
      l'encart semble ne pas avoir chargé. */
-  min-width: 3px;
+  min-width: 4px;
 }
 
-.vendeur-part-txt {
-  font-size: 11.5px;
-  color: var(--ink-3);
+.vendeur-nom {
+  margin: 14px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.01em;
 }
 
-/* Les mesures secondaires en colonnes égales : alignées, elles se comparent
-   d'un encart à l'autre sans que l'œil ait à chercher. */
+.vendeur-role {
+  margin: 5px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+/* Les trois mesures dans leur propre plaque, comme un bloc de compteurs :
+   séparées du texte, elles se comparent d'une carte à l'autre d'un seul
+   balayage du regard. */
 .vendeur-mesures {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding-top: 11px;
-  border-top: 1px solid var(--border);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 16px 0 0;
+  padding: 12px 6px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.vendeur-mesures > div {
+  display: flex;
+  /* Le libellé est le terme et la valeur sa définition, l'ordre du balisage le
+     dit ; seul l'affichage est inversé. */
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 6px;
+}
+
+/* Le séparateur en bordure et non en élément : une colonne vide n'existe pas,
+   et le premier enfant n'en porte pas. */
+.vendeur-mesures > div + div {
+  border-left: 1px solid var(--border);
 }
 
 .vendeur-mesures dt {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .vendeur-mesures dd {
-  margin: 2px 0 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink-2);
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
-}
-
-.vendeur-recence {
-  margin: -2px 0 0;
-  font-size: 11.5px;
-  color: var(--ink-3);
-}
-
-.vendeur-action {
-  margin-top: auto;
-  justify-content: center;
-  text-decoration: none;
+  white-space: nowrap;
 }
 
 /* Cartes cliquables ------------------------------------------------------ */

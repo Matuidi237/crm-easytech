@@ -183,57 +183,68 @@ export default function PaysPage() {
                   : 0;
               return (
                 <article className="vendeur" key={c.id}>
-                  <header className="vendeur-tete">
-                    <span className="avatar" aria-hidden>
-                      {initiales(c.nom)}
-                    </span>
-                    <span className="vendeur-ident">
-                      <span className="vendeur-nom">{c.nom}</span>
-                      {/* Qui est basé ici et qui y vend sans y être affecté :
-                          la distinction change ce que le responsable peut
-                          demander à chacun. */}
-                      <span className="vendeur-role">
-                        {c.base ? t("pays.base") : t("pays.deplace")}
+                  {/* Le bandeau ne porte que l'action : posée dans le corps,
+                      elle entrait en concurrence avec les chiffres, qui sont ce
+                      qu'on vient lire. */}
+                  <div className="vendeur-banniere">
+                    <Link className="vendeur-ouvrir" to={`/equipes/commerciale/${c.id}`}>
+                      {t("pays.ouvrirFiche")}
+                    </Link>
+                  </div>
+
+                  <div className="vendeur-corps">
+                    <header className="vendeur-tete">
+                      <span className="vendeur-avatar" aria-hidden>
+                        {initiales(c.nom)}
                       </span>
-                    </span>
-                  </header>
+                      {/* La part du marché en jauge, à côté du visage : c'est
+                          le poids de la personne sur ce pays, donc une
+                          caractéristique d'elle avant d'être une mesure. */}
+                      <span className="vendeur-jauge">
+                        <span className="vendeur-jauge-cle">{t("pays.partCle")}</span>
+                        <span className="vendeur-rail" title={t("pays.partMarche", { pct: nombre(part) })}>
+                          <span className="vendeur-barre" style={{ width: `${part}%` }} />
+                        </span>
+                        <span className="vendeur-jauge-val">{nombre(part)}%</span>
+                      </span>
+                    </header>
 
-                  <div className="vendeur-ca" title={montant(c.chiffreAffaires)}>
-                    {c.chiffreAffaires === 0 ? t("rc.aucuneVente") : montantCompact(c.chiffreAffaires)}
+                    <h3 className="vendeur-nom">{c.nom}</h3>
+                    {/* Qui est basé ici et qui y vend sans y être affecté : la
+                        distinction change ce que le responsable peut demander à
+                        chacun. La date de dernière vente la suit, parce qu'un
+                        rattachement sans vente récente est précisément ce qu'il
+                        cherche. */}
+                    <p className="vendeur-role">
+                      {c.base ? t("pays.base") : t("pays.deplace")}
+                      {c.derniereVente !== null && (
+                        <> · {t("pays.derniereLe", { date: date(c.derniereVente) })}</>
+                      )}
+                    </p>
+
+                    <dl className="vendeur-mesures">
+                      {/* Le libellé reste le terme et la valeur sa définition,
+                          l'ordre visuel est inversé par la feuille de style :
+                          écrire la valeur dans le « dt » aurait rendu la liste
+                          incompréhensible à un lecteur d'écran. */}
+                      <div>
+                        <dt>{t("rc.colCa")}</dt>
+                        <dd title={montant(c.chiffreAffaires)}>
+                          {c.chiffreAffaires === 0 ? "-" : montantCompact(c.chiffreAffaires)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{t("rc.colBenefice")}</dt>
+                        <dd title={c.benefice === 0 ? undefined : montant(c.benefice)}>
+                          {c.benefice === 0 ? "-" : montantCompact(c.benefice)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{t("rc.colVentes")}</dt>
+                        <dd>{nombre(c.nbVentes)}</dd>
+                      </div>
+                    </dl>
                   </div>
-                  <div className="vendeur-part">
-                    <div className="vendeur-rail">
-                      <div className="vendeur-barre" style={{ width: `${part}%` }} />
-                    </div>
-                    <span className="vendeur-part-txt">{t("pays.partMarche", { pct: nombre(part) })}</span>
-                  </div>
-
-                  <dl className="vendeur-mesures">
-                    <div>
-                      <dt>{t("rc.colBenefice")}</dt>
-                      <dd title={c.benefice === 0 ? undefined : montant(c.benefice)}>
-                        {c.benefice === 0 ? "-" : montantCompact(c.benefice)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{t("rc.colVentes")}</dt>
-                      <dd>{nombre(c.nbVentes)}</dd>
-                    </div>
-                  </dl>
-
-                  {/* La dernière vente sur sa propre ligne et non dans la
-                      grille des mesures : une date complète ne tient pas dans
-                      un tiers de carte, et l'abréger en « 19 oct. » retire
-                      l'année, seule chose qui dise si le compte dort. */}
-                  <p className="vendeur-recence">
-                    {c.derniereVente === null
-                      ? t("rc.aucuneVente")
-                      : t("pays.derniereLe", { date: date(c.derniereVente) })}
-                  </p>
-
-                  <Link className="btn btn-ghost vendeur-action" to={`/equipes/commerciale/${c.id}`}>
-                    {t("pays.ouvrirFiche")}
-                  </Link>
                 </article>
               );
             })}

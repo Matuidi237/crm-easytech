@@ -1648,6 +1648,7 @@ export const fr = {
   "pays.deplace": "Hors rattachement",
   "pays.deplaceInfo": "Il a vendu sur ce marché sans y être affecté.",
   "pays.partMarche": "{pct}% du marché",
+  "pays.partCle": "part",
   "pays.derniereLe": "Dernière vente le {date}",
   "pays.ouvrirFiche": "Ouvrir sa fiche",
   "pays.clientsTitre": "Les clients du marché",
