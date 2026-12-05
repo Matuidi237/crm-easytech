@@ -83,10 +83,10 @@ const COMPTES = [
   },
   {
     identifiant: "demo-resp",
-    nomComplet: "Paul Responsable",
+    nomComplet: "Yanike TANKOU",
     role: "RESPONSABLE_COMMERCIAL",
     fonction: "Responsable commercial",
-    email: "paul.responsable@easytechgroup.net",
+    email: "yanike.tankou@easytechgroup.net",
     pays: "Cameroun",
   },
   {
@@ -99,10 +99,10 @@ const COMPTES = [
   },
   {
     identifiant: "demo-victor",
-    nomComplet: "Victor Vendeur",
+    nomComplet: "Rachel MANDOMBO",
     role: "COMMERCIAL",
-    fonction: "Commercial",
-    email: "victor.vendeur@easytechgroup.net",
+    fonction: "Commerciale",
+    email: "rachel.mandombo@easytechgroup.net",
     pays: "Nigeria",
   },
   {
@@ -1164,7 +1164,7 @@ async function creer() {
         cibleVentes: 2,
         cibleRendezVous: 8,
         fixeParEncadrement: true,
-        definiParNom: "Paul Responsable",
+        definiParNom: "Yanike TANKOU",
         note: "Objectif mensuel fixé en revue d'équipe.",
         estDemo: true,
       },
@@ -1177,7 +1177,7 @@ async function creer() {
         cibleVentes: 6,
         cibleRendezVous: 24,
         fixeParEncadrement: true,
-        definiParNom: "Paul Responsable",
+        definiParNom: "Yanike TANKOU",
         estDemo: true,
       },
       {
@@ -1190,7 +1190,7 @@ async function creer() {
         cibleCaXAF: arrondi(mensuel * 12),
         cibleVentes: 24,
         fixeParEncadrement: true,
-        definiParNom: "Paul Responsable",
+        definiParNom: "Yanike TANKOU",
         estDemo: true,
       }
     );
