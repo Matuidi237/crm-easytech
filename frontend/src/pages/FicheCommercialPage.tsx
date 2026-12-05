@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import { FicheCommercial, fetchFicheCommercial } from "../api";
 import { useLangue, useLibelles } from "../i18n";
-import { useFilAriane } from "../ContexteEntete";
+import { retourDe, useFilAriane } from "../ContexteEntete";
 import { CourbeEvolution } from "../components/Charts";
 import SuiviCommercial from "../components/SuiviCommercial";
 import BlocDepliable from "../components/BlocDepliable";
@@ -37,7 +37,14 @@ export default function FicheCommercialPage() {
      est libre sur cette page. Appelé avant tout retour anticipé : c'est un
      hook, et il doit s'exécuter même pendant le chargement pour que la sortie
      reste disponible si la fiche échoue. */
-  useFilAriane("/equipes/commerciale", t("fc.retour"), fiche?.membre.nomComplet);
+  /* Le retour suit le chemin emprunté : cette fiche s'ouvre aussi bien depuis
+     l'équipe commerciale que depuis un marché, et renvoyer toujours vers la
+     liste obligeait à refaire tout le trajet par la carte. */
+  const retour = retourDe(useLocation().state, {
+    vers: "/equipes/commerciale",
+    libelle: t("fc.retour"),
+  });
+  useFilAriane(retour.vers, retour.libelle, fiche?.membre.nomComplet);
 
   if (erreur) {
     return (

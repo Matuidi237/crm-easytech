@@ -186,7 +186,14 @@ export default function PaysPage() {
                       elle entrait en concurrence avec les chiffres, qui sont ce
                       qu'on vient lire. */}
                   <div className="vendeur-banniere">
-                    <Link className="vendeur-ouvrir" to={`/equipes/commerciale/${c.id}`}>
+                    {/* Le retour vers ce marché voyage avec le lien : sans lui,
+                        la fiche renvoie vers l'équipe commerciale et le
+                        responsable doit refaire le chemin par la carte. */}
+                    <Link
+                      className="vendeur-ouvrir"
+                      to={`/equipes/commerciale/${c.id}`}
+                      state={{ retour: { vers: `/equipes/pays/${iso}`, libelle: fiche.nom } }}
+                    >
                       {t("pays.ouvrirFiche")}
                     </Link>
                   </div>

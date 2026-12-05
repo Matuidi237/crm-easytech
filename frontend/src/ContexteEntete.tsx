@@ -40,3 +40,26 @@ export function useFilAriane(vers: string, versLibelle: string, courant?: string
     return () => definirFil(null);
   }, [vers, versLibelle, courant, definirFil]);
 }
+
+/**
+ * D'où l'on vient, transmis par le lien qui ouvre une page atteignable depuis
+ * plusieurs endroits.
+ *
+ * La fiche d'un commercial s'ouvre depuis l'équipe commerciale et depuis la
+ * fiche d'un marché. Son retour était écrit en dur vers l'équipe : un
+ * responsable parti d'un pays y arrivait sur une liste qu'il n'avait pas
+ * demandée, et devait refaire tout le chemin par la carte.
+ *
+ * Posé dans l'état de navigation plutôt que dans l'adresse : ce n'est pas une
+ * propriété de la page, c'est le souvenir d'un trajet. Il survit au
+ * rafraîchissement, que l'historique du navigateur conserve, et disparaît
+ * quand on arrive par un lien partagé, auquel cas le retour par défaut
+ * s'applique.
+ */
+export type RetourNav = { vers: string; libelle: string };
+
+/** Le retour transmis, ou celui par défaut de la page. */
+export function retourDe(etat: unknown, parDefaut: RetourNav): RetourNav {
+  const r = (etat as { retour?: RetourNav } | null)?.retour;
+  return r && typeof r.vers === "string" && typeof r.libelle === "string" ? r : parDefaut;
+}
