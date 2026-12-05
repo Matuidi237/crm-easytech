@@ -8921,6 +8921,37 @@ td.col-actions {
   --tuile-encre: #1a6b50;
 }
 
+/* L'historique des ventes en neutre : les quatre premières tuiles sont des
+   choses à suivre, celle-ci est une archive qu'on ouvre pour vérifier. La
+   couleur dit la différence sans qu'on ait à l'écrire. */
+.suivi-tuile-gris {
+  --tuile-fond: #eeecea;
+  --tuile-pastille: #e0dcd8;
+  --tuile-encre: #4e4745;
+}
+
+/* La cinquième occupe les deux colonnes : seule au bout d'une grille paire,
+   elle aurait laissé un trou à côté d'elle. */
+.suivi-tuile.large {
+  grid-column: 1 / -1;
+}
+
+/* Étalée, elle n'a pas besoin d'autant de hauteur : le texte passe à gauche
+   et les pastilles le suivent, au lieu d'empiler trois rangées dans une carte
+   deux fois plus large que les autres. */
+.suivi-tuile.large .suivi-tuile-haut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.suivi-tuile.large .suivi-tuile-pastilles {
+  margin-top: 0;
+  justify-content: flex-end;
+}
+
 /* Une tuile sans contenu garde sa place mais perd sa couleur : le carré reste
    lisible, et le vide se voit sans qu'on ait à l'ouvrir. */
 .suivi-tuile.vide .suivi-tuile-haut {

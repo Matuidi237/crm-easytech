@@ -4,6 +4,7 @@ import {
   PeriodeObjectif,
   StatutCotation,
   SuiviCommercial as Suivi,
+  VenteCommercial,
   enregistrerObjectif,
   fetchSuiviCommercial,
 } from "../api";
@@ -13,7 +14,7 @@ import { useLangue, type CleTraduction } from "../i18n";
 import { dureeLongue } from "../lib/activites";
 import GrilleSemaine from "./GrilleSemaine";
 import ListeDeroulante from "./ListeDeroulante";
-import { IconAlert, IconArrowRight, IconCheck, IconClose, IconPlus, IconSend } from "./Icons";
+import { IconAlert, IconArrowRight, IconCheck, IconClose, IconInbox, IconPlus, IconSend } from "./Icons";
 
 /** Date du jour au format attendu par un champ date, dans le fuseau local. */
 function aujourdhui() {
@@ -22,7 +23,7 @@ function aujourdhui() {
   return `${d.getFullYear()}-${mois}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-type Volet = "objectifs" | "agenda" | "cotations" | "portefeuille" | null;
+type Volet = "objectifs" | "agenda" | "cotations" | "portefeuille" | "ventes" | null;
 
 /**
  * Une tuile du suivi : ce qu'elle garde, résumé, et de quoi l'ouvrir.
@@ -37,19 +38,24 @@ function Tuile({
   phrase,
   pastilles,
   vide,
+  large,
   ouvrir,
   libelleOuvrir,
 }: {
-  ton: "bleu" | "ambre" | "violet" | "vert";
+  ton: "bleu" | "ambre" | "violet" | "vert" | "gris";
   titre: string;
   phrase: string;
   pastilles: string[];
   vide: boolean;
+  /** Occupe les deux colonnes. Pour la cinquième, qui resterait seule. */
+  large?: boolean;
   ouvrir: () => void;
   libelleOuvrir: string;
 }) {
   return (
-    <article className={`suivi-tuile suivi-tuile-${ton}${vide ? " vide" : ""}`}>
+    <article
+      className={`suivi-tuile suivi-tuile-${ton}${vide ? " vide" : ""}${large ? " large" : ""}`}
+    >
       <div className="suivi-tuile-haut">
         <h3 className="suivi-tuile-titre">{titre}</h3>
         <p className="suivi-tuile-phrase">{phrase}</p>
@@ -94,8 +100,20 @@ const FORMULAIRE_VIDE = {
  * responsable n'a pas à remplir la feuille de temps de son commercial ni à
  * répondre à ses cotations à sa place.
  */
-export default function SuiviCommercial({ id, nom }: { id: string; nom: string }) {
-  const { t, nombre, montant, montantCompact, date, locale } = useLangue();
+export default function SuiviCommercial({
+  id,
+  nom,
+  ventes,
+}: {
+  id: string;
+  nom: string;
+  /* L'historique des ventes vient de la fiche et non de cet appel : le suivi
+     interroge « /suivi », la page interroge « /commercial/:id », et refaire la
+     seconde requête ici pour des lignes déjà chargées aurait doublé le trafic
+     pour rien. */
+  ventes: VenteCommercial[];
+}) {
+  const { t, nombre, montant, montantCompact, date, dateHeure, locale } = useLangue();
   const { peut } = useAuth();
   const [suivi, setSuivi] = useState<Suivi | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -275,6 +293,25 @@ export default function SuiviCommercial({ id, nom }: { id: string; nom: string }
     ];
   }, [suivi, t, nombre]);
 
+  const resumeVentes = useMemo(() => {
+    if (ventes.length === 0) return [t("suivi.aucun")];
+    const clients = new Set(ventes.map((v) => v.clientNom)).size;
+    const aChiffrer = ventes.filter((v) => v.benefice === null).length;
+    const derniere = ventes.reduce(
+      (a, v) => (a === null || v.dateVente > a ? v.dateVente : a),
+      null as string | null
+    );
+    return [
+      ventes.length === 1 ? t("suivi.uneVente") : t("suivi.nVentes", { n: nombre(ventes.length) }),
+      clients === 1 ? t("suivi.unClient") : t("suivi.nClients", { n: nombre(clients) }),
+      ...(derniere ? [t("pays.derniereLe", { date: date(derniere) })] : []),
+      /* Les lignes sans prix d'achat annoncées dès la tuile : c'est ce que la
+         direction doit renseigner, et l'ignorer fausse la marge affichée
+         partout ailleurs. */
+      ...(aChiffrer > 0 ? [t("rc.sansCoutCourt", { n: nombre(aChiffrer) })] : []),
+    ];
+  }, [ventes, t, nombre, date]);
+
   if (!suivi) {
     return erreur ? (
       <div className="alert alert-error">
@@ -299,6 +336,10 @@ export default function SuiviCommercial({ id, nom }: { id: string; nom: string }
     },
     cotations: { titre: t("suivi.cotationsTitre"), sous: t("suivi.cotationsSousTitre") },
     portefeuille: { titre: t("suivi.portefeuilleTitre"), sous: t("suivi.portefeuilleSousTitre2") },
+    ventes: {
+      titre: t("fc.historiqueTitre"),
+      sous: t("fc.historiqueSousTitre", { n: nombre(ventes.length) }),
+    },
   };
   const titreVolet = volet ? TITRES[volet].titre : "";
   const sousTitreVolet = volet ? TITRES[volet].sous : "";
@@ -360,6 +401,20 @@ export default function SuiviCommercial({ id, nom }: { id: string; nom: string }
           pastilles={resumePortefeuille}
           vide={suivi.portefeuille.clients.length === 0}
           ouvrir={() => setVolet("portefeuille")}
+          libelleOuvrir={t("suivi.ouvrir")}
+        />
+        {/* La cinquième sur toute la largeur : seule au bout d'une grille à
+            deux colonnes, elle aurait laissé un trou à côté d'elle. C'est
+            aussi la plus volumineuse, et celle dont le tableau a le plus de
+            colonnes. */}
+        <Tuile
+          ton="gris"
+          large
+          titre={t("fc.historiqueTitre")}
+          phrase={t("fc.historiqueSousTitre", { n: nombre(ventes.length) })}
+          pastilles={resumeVentes}
+          vide={ventes.length === 0}
+          ouvrir={() => setVolet("ventes")}
           libelleOuvrir={t("suivi.ouvrir")}
         />
       </div>
@@ -536,6 +591,75 @@ export default function SuiviCommercial({ id, nom }: { id: string; nom: string }
               </tbody>
             </table>
           </div>
+                ))}
+
+              {/* Le detail ligne a ligne. Une commission se conteste, elle doit
+                  donc rester verifiable ; mais on ne l'ouvre qu'en cas de
+                  doute, ce que la tuile permet enfin. */}
+              {volet === "ventes" &&
+                (ventes.length === 0 ? (
+                  <div className="empty">
+                    <div className="empty-icon">
+                      <IconInbox />
+                    </div>
+                    <div className="empty-title">{t("fc.historiqueVideTitre")}</div>
+                    <p className="empty-text" style={{ margin: 0 }}>
+                      {t("fc.historiqueVideTexte")}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="table-scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>{t("fc.colDate")}</th>
+                          <th>{t("fc.colClient")}</th>
+                          <th>{t("fc.colProduit")}</th>
+                          <th className="num">{t("fc.colQuantite")}</th>
+                          <th className="num">{t("fc.colMontant")}</th>
+                          <th className="num">{t("fc.colBenefice")}</th>
+                          <th className="num">{t("fc.colCommission")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {ventes.map((v) => (
+                          <tr key={v.id}>
+                            <td data-label={t("fc.colDate")}>{dateHeure(v.dateVente)}</td>
+                            <td className="td-strong td-main" data-label={t("fc.colClient")}>
+                              {v.clientNom}
+                            </td>
+                            <td data-label={t("fc.colProduit")}>{v.produit}</td>
+                            <td className="num" data-label={t("fc.colQuantite")}>
+                              {nombre(v.quantite)}
+                            </td>
+                            <td className="num" data-label={t("fc.colMontant")} title={montant(v.montant)}>
+                              {montantCompact(v.montant)}
+                            </td>
+                            {/* Null quand la direction n'a pas encore renseigné
+                                le prix d'achat : on l'écrit, plutôt que
+                                d'afficher un zéro qui se lirait comme une vente
+                                sans marge. */}
+                            <td
+                              className={`num ${
+                                v.benefice === null ? "" : v.benefice >= 0 ? "num-positif" : "num-negatif"
+                              }`}
+                              data-label={t("fc.colBenefice")}
+                              title={v.benefice === null ? undefined : montant(v.benefice)}
+                            >
+                              {v.benefice === null ? (
+                                <span className="muted-3">{t("ve.aChiffrer")}</span>
+                              ) : (
+                                `${v.benefice >= 0 ? "+" : ""}${montantCompact(v.benefice)}`
+                              )}
+                            </td>
+                            <td className="num" data-label={t("fc.colCommission")}>
+                              <span title={montant(v.commission)}>{montantCompact(v.commission)}</span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 ))}
             </div>
           </div>

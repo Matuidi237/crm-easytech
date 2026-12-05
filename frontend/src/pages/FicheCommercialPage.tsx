@@ -5,10 +5,9 @@ import { useLangue, useLibelles } from "../i18n";
 import { retourDe, useFilAriane } from "../ContexteEntete";
 import { CourbeEvolution } from "../components/Charts";
 import SuiviCommercial from "../components/SuiviCommercial";
-import BlocDepliable from "../components/BlocDepliable";
 import Encarts from "../components/Encarts";
 import { initiales } from "../initiales";
-import { IconAlert, IconAward, IconCoins, IconInbox, IconTrend } from "../components/Icons";
+import { IconAlert, IconAward, IconCoins, IconTrend } from "../components/Icons";
 
 /**
  * Fiche d'un commercial.
@@ -19,7 +18,7 @@ import { IconAlert, IconAward, IconCoins, IconInbox, IconTrend } from "../compon
  */
 export default function FicheCommercialPage() {
   const { id } = useParams<{ id: string }>();
-  const { t, nombre, rang, montant, montantCompact, date, dateHeure, locale } = useLangue();
+  const { t, nombre, rang, montant, montantCompact, locale } = useLangue();
   const libelles = useLibelles();
   const [fiche, setFiche] = useState<FicheCommercial | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -173,86 +172,11 @@ export default function FicheCommercialPage() {
         </div>
       )}
 
-      {/* Le suivi d'encadrement vient après les chiffres et avant le détail
-          des ventes : on regarde d'abord ce qui a été vendu, puis ce qui est
-          demandé et ce qui est en cours, et seulement ensuite la ligne à
-          ligne, qui ne se lit qu'en cas de doute. */}
-      {id && <SuiviCommercial id={id} nom={m.nomComplet} />}
-
-      {/* Le detail ligne a ligne, replie. Une commission se conteste, il doit
-          donc rester verifiable ; mais on ne l'ouvre qu'en cas de doute, et
-          quatorze lignes deployees d'office repoussaient tout le reste de la
-          fiche hors de l'ecran. */}
-      <BlocDepliable
-        titre={t("fc.historiqueTitre")}
-        sousTitre={t("fc.historiqueSousTitre", { n: nombre(fiche.nbVentes) })}
-        compteur={
-          fiche.nbVentes === 1 ? t("suivi.uneVente") : t("suivi.nVentes", { n: nombre(fiche.nbVentes) })
-        }
-      >
-
-        {fiche.ventes.length === 0 ? (
-          <div className="empty">
-            <div className="empty-icon">
-              <IconInbox />
-            </div>
-            <div className="empty-title">{t("fc.historiqueVideTitre")}</div>
-            <p className="empty-text" style={{ margin: 0 }}>
-              {t("fc.historiqueVideTexte")}
-            </p>
-          </div>
-        ) : (
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>{t("fc.colDate")}</th>
-                  <th>{t("fc.colClient")}</th>
-                  <th>{t("fc.colProduit")}</th>
-                  <th>{t("fc.colQuantite")}</th>
-                  <th>{t("fc.colMontant")}</th>
-                  <th>{t("fc.colBenefice")}</th>
-                  <th>{t("fc.colCommission")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {fiche.ventes.map((v) => (
-                  <tr key={v.id}>
-                    <td data-label={t("fc.colDate")}>{dateHeure(v.dateVente)}</td>
-                    <td className="td-strong td-main" data-label={t("fc.colClient")}>
-                      {v.clientNom}
-                    </td>
-                    <td data-label={t("fc.colProduit")}>{v.produit}</td>
-                    <td className="num" data-label={t("fc.colQuantite")}>
-                      {nombre(v.quantite)}
-                    </td>
-                    <td className="num" data-label={t("fc.colMontant")} title={montant(v.montant)}>
-                      {montantCompact(v.montant)}
-                    </td>
-                    {/* Null quand la direction n'a pas encore renseigné le
-                        prix d'achat : on l'écrit, plutôt que d'afficher un
-                        zéro qui se lirait comme une vente sans marge. */}
-                    <td
-                      className={`num ${v.benefice === null ? "" : v.benefice >= 0 ? "num-positif" : "num-negatif"}`}
-                      data-label={t("fc.colBenefice")}
-                      title={v.benefice === null ? undefined : montant(v.benefice)}
-                    >
-                      {v.benefice === null ? (
-                        <span className="muted-3">{t("ve.aChiffrer")}</span>
-                      ) : (
-                        `${v.benefice >= 0 ? "+" : ""}${montantCompact(v.benefice)}`
-                      )}
-                    </td>
-                    <td className="num" data-label={t("fc.colCommission")}>
-                      <span title={montant(v.commission)}>{montantCompact(v.commission)}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </BlocDepliable>
+      {/* Le suivi d'encadrement après les chiffres. Il porte aussi
+          l'historique des ventes, qui occupait un bloc dépliable à part : ce
+          sont cinq choses à consulter chez la même personne, et les ranger
+          dans deux dispositifs différents obligeait à chercher. */}
+      {id && <SuiviCommercial id={id} nom={m.nomComplet} ventes={fiche.ventes} />}
     </>
   );
 }
