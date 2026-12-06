@@ -39,6 +39,13 @@ export const PERMISSIONS = [
   // ne connait pas le cout, et le lui ouvrir reviendrait a lui laisser fixer
   // sa propre remuneration.
   "ventes.cout",
+  // Soumettre une demande de cotation. Pour qui vend, et personne d'autre :
+  // une demande naît d'une affaire en cours, et le chef de projet n'en a
+  // aucune. Capacité née en décembre 2026, parce que la route de soumission
+  // ne vérifiait rien du tout : tout compte authentifié pouvait déposer une
+  // demande, le chef de projet y compris, qui se la voyait alors affecter à
+  // lui-même par la répartition automatique.
+  "cotations.soumettre",
   // Prendre en charge et rendre les cotations demandées par les commerciaux.
   // Capacité à part de « stats.globales » : traiter la file est un travail, la
   // regarder est une surveillance, et les deux ne vont pas aux mêmes comptes.
@@ -88,6 +95,7 @@ export const CATALOGUE_PERMISSIONS: { cle: Permission; groupe: string }[] = [
   { cle: "stats.globales", groupe: "Pilotage" },
   { cle: "objectifs.fixerAutrui", groupe: "Pilotage" },
   { cle: "ventes.cout", groupe: "Ventes" },
+  { cle: "cotations.soumettre", groupe: "Cotations" },
   { cle: "cotations.traiter", groupe: "Cotations" },
   { cle: "cotations.affecter", groupe: "Cotations" },
   { cle: "cotations.superviser", groupe: "Cotations" },
@@ -140,6 +148,9 @@ const MATRICE_PAR_DEFAUT: Record<RoleUtilisateur, Permission[]> = {
     "newsletters.envoyer",
     "stats.globales",
     "objectifs.fixerAutrui",
+    /* Il porte un portefeuille en plus d'encadrer : ses affaires produisent
+       des demandes de cotation comme celles de ses commerciaux. */
+    "cotations.soumettre",
   ],
 
   /**
@@ -161,6 +172,9 @@ const MATRICE_PAR_DEFAUT: Record<RoleUtilisateur, Permission[]> = {
     "clients.coordonnees",
     "newsletters.voir",
     "newsletters.creer",
+    /* La demande de cotation naît de son affaire en cours : c'est le geste
+       qui a motivé le module. */
+    "cotations.soumettre",
   ],
 
   /**

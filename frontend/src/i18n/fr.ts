@@ -764,6 +764,9 @@ export const fr = {
   "perm.ventes.cout.libelle": "Renseigner le prix d'achat",
   "perm.ventes.cout.detail":
     "Voir et saisir le coût d'une commande, donc la marge et la commission qu'elle produit. À ne pas accorder aux commerciaux : ils en déduiraient leur propre rémunération.",
+  "perm.cotations.soumettre.libelle": "Demander une cotation",
+  "perm.cotations.soumettre.detail":
+    "Déposer une demande de chiffrage. Pour qui vend : la demande naît d'une affaire en cours. Un chef de projet qui l'obtiendrait pourrait se voir affecter sa propre demande.",
   "perm.cotations.traiter.libelle": "Traiter les demandes",
   "perm.cotations.traiter.detail":
     "Prendre en charge une demande de cotation et y répondre. Donne accès à la file complète et place le compte dans la répartition automatique.",
@@ -1672,6 +1675,7 @@ export const fr = {
   "cot.mTraiteesVide": "Aucune cotation reçue à ce jour",
   "cot.mEnRetard": "Demandes en retard",
   "cot.mEnRetardNote": "Échéance dépassée, comprises dans les demandes en attente",
+  "cot.retardVentile": "{attente} avant prise en charge, {cours} en chiffrage",
   "cot.mEnRetardVide": "Toutes les échéances sont tenues",
   /* ---------------------------- Fiche d une cotation, en fenetre */
   "cot.fClient": "Client",

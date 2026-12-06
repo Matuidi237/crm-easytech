@@ -142,6 +142,10 @@ export default function CotationsPage() {
      ferait réapparaître l'un en changeant de rôle. */
   const [filtreEtat, setFiltreEtat] = useState<EtatCommercial | "">("");
   const [filtreUrgence, setFiltreUrgence] = useState("");
+  /* Le retard n'est pas un statut : c'est une échéance dépassée sur un dossier
+     encore en attente. Il lui faut donc son propre filtre, actionné par son
+     compteur. */
+  const [filtreRetard, setFiltreRetard] = useState(false);
 
   /* Le filtre par responsable vit dans l'adresse, et lui seul : la carte
      « Mes demandes » y mène par un lien, ce qui la rend cliquable sans
@@ -237,13 +241,17 @@ export default function CotationsPage() {
   }, [ouvert, detail, reaffectation, recharger]);
 
   const droits = file?.droits ?? {
+    soumettre: false,
     traiter: false,
     affecter: false,
     superviser: false,
     fileGlobale: false,
   };
-  /* Un compte qui ne fait que surveiller la file n'a rien à y soumettre. */
-  const peutSoumettre = droits.traiter || !droits.superviser;
+  /* Le droit vient du serveur et ne se devine plus d'une combinaison des
+     autres. « traiter || !superviser » donnait le bouton au chef de projet,
+     qui ne vend rien : une demande naît d'une affaire en cours, et il n'en a
+     aucune. */
+  const peutSoumettre = droits.soumettre;
   const traitants: Traitant[] = file?.traitants ?? [];
 
   const toutes = file?.demandes ?? [];
@@ -252,6 +260,7 @@ export default function CotationsPage() {
     const q = recherche.trim().toLowerCase();
     return toutes
       .filter((d) => filtreStatut === "" || d.statut === filtreStatut)
+      .filter((d) => !filtreRetard || d.enRetard)
       .filter((d) => filtreEtat === "" || ETATS_COMMERCIAL[filtreEtat](d))
       .filter((d) => filtreUrgence === "" || d.urgence === filtreUrgence)
       .filter(
@@ -263,7 +272,15 @@ export default function CotationsPage() {
           d.commercialNom.toLowerCase().includes(q) ||
           (d.responsableNom ?? "").toLowerCase().includes(q)
       );
-  }, [toutes, filtreStatut, filtreEtat, filtreUrgence, recherche]);
+  }, [toutes, filtreStatut, filtreRetard, filtreEtat, filtreUrgence, recherche]);
+
+  /* Un compteur cliqué deux fois annule son filtre, et choisir un statut lève
+     le filtre de retard : les deux se croisent, et les combiner sans le dire
+     donnait une liste vide qu'on ne savait pas expliquer. */
+  function basculerStatut(statut: StatutCotation) {
+    setFiltreRetard(false);
+    setFiltreStatut((v) => (v === statut ? "" : statut));
+  }
 
   /** Heures d'attente du dossier qui attend depuis le plus longtemps. */
   const attenteLaPlusAncienne = useMemo(() => {
@@ -567,6 +584,12 @@ export default function CotationsPage() {
      qu'un rôle voie une présentation qui ne correspond pas à ses chiffres. */
   const vueCommerciale = !droits.traiter && !droits.superviser;
 
+  /* Le traitant : il chiffre, il ne surveille pas. C'est le chef de projet, et
+     le directeur en est exclu parce qu'il supervise aussi. Sa page est un plan
+     de travail, pas un bilan : trois compteurs qui filtrent la liste, et rien
+     qui ne commande un geste. */
+  const vueTraitant = droits.traiter && !droits.superviser;
+
   const enAttente = totaux.nonTraitees + totaux.enCours;
   const traiteesTotal = totaux.traitees + totaux.cloturees;
 
@@ -833,7 +856,55 @@ export default function CotationsPage() {
       {/* Le commercial lit trois états, ceux de ses propres demandes. Qui
           traite ou supervise la file garde les compteurs du circuit, qui
           distinguent les étapes internes dont il est responsable. */}
-      {vueCommerciale ? (
+      {vueTraitant ? (
+        /* Trois compteurs qui FILTRENT. Les quatre cartes d'avant se
+           contentaient d'annoncer un chiffre : lire « 20 à prendre en charge »
+           puis aller les chercher à la main dans une liste de quarante était
+           le trajet le plus fréquent de cette page. */
+        <Encarts
+          encarts={[
+            {
+              cle: "a-prendre",
+              ton: "ambre",
+              label: t("cot.kpiEnAttente"),
+              valeur: nombre(totaux.nonTraitees),
+              note: t("cot.kpiEnAttenteNote"),
+              icone: IconClock,
+              onClick: () => basculerStatut("NON_TRAITEE"),
+              actif: filtreStatut === "NON_TRAITEE",
+            },
+            {
+              cle: "en-cours",
+              ton: "bleu",
+              label: t("cot.kpiEnCours"),
+              valeur: nombre(totaux.enCours),
+              note: t("cot.kpiEnCoursNote"),
+              icone: IconTrend,
+              onClick: () => basculerStatut("EN_COURS"),
+              actif: filtreStatut === "EN_COURS",
+            },
+            {
+              cle: "retard",
+              ton: totaux.enRetard > 0 ? "rouge" : "neutre",
+              label: t("cot.mEnRetard"),
+              valeur: nombre(totaux.enRetard),
+              note:
+                totaux.enRetard === 0
+                  ? t("cot.mEnRetardVide")
+                  : t("cot.retardVentile", {
+                      attente: nombre(totaux.enRetardAttente),
+                      cours: nombre(totaux.enRetardEnCours),
+                    }),
+              icone: IconAlert,
+              onClick: () => {
+                setFiltreStatut("");
+                setFiltreRetard((v) => !v);
+              },
+              actif: filtreRetard,
+            },
+          ]}
+        />
+      ) : vueCommerciale ? (
         <Encarts
           encarts={metriques.map((m) => ({
             cle: m.cle,
@@ -859,10 +930,16 @@ export default function CotationsPage() {
         </div>
       )}
 
-      <p className="cot-qualite">
-        <IconTrend size={15} />
-        {ligneQualite}
-      </p>
+      {/* Le bilan de qualité n'est pas affiché au traitant : son délai moyen
+          et son taux de tenue se regardent une fois par semaine et ne disent
+          pas quel dossier ouvrir. Le commercial et le superviseur, eux,
+          viennent précisément vérifier si la promesse est tenue. */}
+      {!vueTraitant && (
+        <p className="cot-qualite">
+          <IconTrend size={15} />
+          {ligneQualite}
+        </p>
+      )}
 
       {/* La soumission dans une fenêtre. En panneau au fil de la page, elle
           poussait la liste vers le bas et laissait croire qu'on pouvait
@@ -1414,11 +1491,21 @@ export default function CotationsPage() {
               <IconInbox />
             </div>
             <div className="empty-title">
-              {recherche.trim() !== "" || filtreStatut || filtreEtat || filtreUrgence || filtreResponsable
+              {recherche.trim() !== "" ||
+              filtreStatut ||
+              filtreRetard ||
+              filtreEtat ||
+              filtreUrgence ||
+              filtreResponsable
                 ? t("cot.aucunResultat")
                 : t("cot.videTitre")}
             </div>
-            {recherche.trim() === "" && !filtreStatut && !filtreEtat && !filtreUrgence && !filtreResponsable && (
+            {recherche.trim() === "" &&
+              !filtreStatut &&
+              !filtreRetard &&
+              !filtreEtat &&
+              !filtreUrgence &&
+              !filtreResponsable && (
               <p className="empty-text" style={{ margin: 0 }}>
                 {droits.traiter
                   ? t("cot.videTraitant")

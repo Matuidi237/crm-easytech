@@ -762,6 +762,9 @@ export const en: Record<keyof typeof fr, string> = {
   "perm.ventes.cout.libelle": "Enter the purchase price",
   "perm.ventes.cout.detail":
     "View and enter the cost of an order, hence the margin and the commission it produces. Not for salespeople: they would work out their own pay from it.",
+  "perm.cotations.soumettre.libelle": "Request a quotation",
+  "perm.cotations.soumettre.detail":
+    "Submit a pricing request. For those who sell: the request comes out of a live deal. A project manager granted this could end up assigned their own request.",
   "perm.cotations.traiter.libelle": "Handle requests",
   "perm.cotations.traiter.detail":
     "Pick up a quotation request and answer it. Gives access to the whole queue and puts the account into the automatic distribution.",
@@ -1664,6 +1667,7 @@ export const en: Record<keyof typeof fr, string> = {
   "cot.mTraiteesVide": "No quotation received so far",
   "cot.mEnRetard": "Requests overdue",
   "cot.mEnRetardNote": "Past deadline, counted within the pending requests",
+  "cot.retardVentile": "{attente} before pick-up, {cours} in pricing",
   "cot.mEnRetardVide": "Every deadline is being met",
   /* -------------------------- Quotation request sheet, in a window */
   "cot.fClient": "Customer",

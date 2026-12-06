@@ -254,6 +254,7 @@ cotationsRouter.get("/", async (req, res) => {
        n'a jamais rien protégé, les routes le revérifient toutes ; c'est du
        confort de lecture, pas de la sécurité. */
     droits: {
+      soumettre: peut(moi.role, "cotations.soumettre"),
       traiter: peut(moi.role, "cotations.traiter"),
       affecter: peut(moi.role, "cotations.affecter"),
       superviser: peut(moi.role, "cotations.superviser"),
@@ -551,6 +552,18 @@ async function prochaineReference(tx: Prisma.TransactionClient): Promise<string>
 
 cotationsRouter.post("/", upload.single("piece"), async (req, res) => {
   const moi = req.utilisateur!;
+
+  /* Cette route ne vérifiait aucun droit : tout compte authentifié pouvait
+     déposer une demande. Le chef de projet y compris, qui se la voyait alors
+     affecter à lui-même par la répartition automatique et se retrouvait
+     demandeur et traitant du même dossier. Une demande naît d'une affaire en
+     cours, et il n'en a aucune. */
+  if (!peut(moi.role, "cotations.soumettre")) {
+    return res.status(403).json({
+      error: "Votre rôle ne permet pas de soumettre une demande de cotation.",
+    });
+  }
+
   const corps = req.body as Record<string, string | undefined>;
 
   const objet = (corps.objet ?? "").trim();

@@ -37,7 +37,7 @@ export type Permission =
   /* Traiter la file des cotations, ou seulement la regarder. Deux capacités
      distinctes : chiffrer est un travail, surveiller la file en est un autre,
      et les deux ne vont pas aux mêmes comptes. */
-  | "cotations.traiter" | "cotations.affecter" | "cotations.superviser"
+  | "cotations.soumettre" | "cotations.traiter" | "cotations.affecter" | "cotations.superviser"
   /* Fixer un objectif a quelqu'un d'autre que soi. Distincte de
      « utilisateurs.gerer » : encadrer une equipe n'est pas administrer des
      comptes, et le responsable commercial fait le premier sans le second. */
@@ -1504,7 +1504,14 @@ export type DemandeCotation = {
 
 export type FileCotations = {
   demandes: DemandeCotation[];
-  droits: { traiter: boolean; affecter: boolean; superviser: boolean; fileGlobale: boolean };
+  droits: {
+    /** Déposer une demande. Pour qui vend : une demande naît d'une affaire. */
+    soumettre: boolean;
+    traiter: boolean;
+    affecter: boolean;
+    superviser: boolean;
+    fileGlobale: boolean;
+  };
   /** Vide pour qui ne voit pas la file entière : un commercial n'a pas à
       recevoir l'organigramme des chefs de projet. */
   traitants: Traitant[];
