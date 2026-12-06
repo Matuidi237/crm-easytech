@@ -2234,6 +2234,9 @@ export type TableauChefProjet = {
     commercialNom: string;
     statut: StatutCotation;
     echeanceLe: string;
+    /** Quand la demande est arrivée : distingue l'urgence récente du dossier
+        qui dort depuis trois semaines, que la seule échéance confond. */
+    soumiseLe: string;
     urgence: UrgenceCotation | null;
     joursRestants: number;
     enRetard: boolean;

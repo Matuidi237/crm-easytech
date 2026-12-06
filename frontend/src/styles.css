@@ -9678,6 +9678,213 @@ td.col-actions {
   text-decoration: underline;
 }
 
+/* File de travail du chef de projet --------------------------------------
+   Une liste et non un tableau : chaque demande est un objet qu'on ouvre, pas
+   une ligne qu'on compare colonne à colonne. */
+
+.cp-barre {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 4px 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cp-recherche {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 220px;
+  max-width: 360px;
+  padding: 0 12px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink-3);
+}
+
+.cp-recherche:focus-within {
+  border-color: var(--brand-400);
+}
+
+.cp-recherche input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  font-family: var(--font);
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.cp-filtres {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.cp-filtre {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-family: var(--font);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.cp-filtre:not(:disabled):hover {
+  border-color: var(--border-2);
+}
+
+.cp-filtre.actif {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+/* Un filtre qui ne mène nulle part se montre éteint plutôt que de disparaître :
+   son absence de résultat est une information. */
+.cp-filtre:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.cp-filtre-compte {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.cp-file {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cp-demande + .cp-demande {
+  border-top: 1px solid var(--border);
+}
+
+/* Toute la ligne est le lien : viser la référence seule demandait une
+   précision inutile sur une liste qu'on parcourt du regard. */
+.cp-demande-lien {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) 172px 180px;
+  gap: 16px;
+  align-items: center;
+  padding: 14px 12px;
+  border-radius: 10px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.cp-demande-lien:hover {
+  background: var(--surface-2);
+}
+
+/* Le liseré rouge marque le retard sur toute la hauteur de la ligne, là où
+   une pastille seule se perd au milieu du reste. */
+.cp-demande.en-retard .cp-demande-lien {
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.cp-ref {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cp-objet {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cp-objet-nom {
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cp-objet-sous {
+  font-size: 12px;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cp-dates {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.cp-date-cle {
+  color: var(--ink-3);
+}
+
+.cp-etat {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cp-non-prise {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  /* Quatre colonnes ne tiennent plus : la ligne se replie, les dates et
+     l'état passant sous l'objet. */
+  .cp-demande-lien {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 14px;
+  }
+
+  .cp-ref {
+    grid-column: 1;
+  }
+
+  .cp-etat {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .cp-objet,
+  .cp-dates {
+    grid-column: 1 / -1;
+  }
+
+  .cp-dates {
+    flex-direction: row;
+    gap: 14px;
+  }
+}
+
 /* Deux barres par semaine, cote a cote. Un rail clair materialise le maximum :
    sans lui, une semaine faible ressemble a une semaine manquante. */
 .chg {

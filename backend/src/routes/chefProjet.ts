@@ -133,13 +133,19 @@ chefProjetRouter.get("/tableau-de-bord", async (req, res) => {
     }
   }
 
-  /* Ce qui attend, dans l'ordre où il faut l'ouvrir. Huit lignes : au-delà,
-     c'est la file complète qu'on consulte, et elle a son propre écran. */
-  const RANG = { NON_TRAITEE: 0, EN_COURS: 1 } as Record<string, number>;
+  /* Ce qui attend, dans l'ordre où il faut l'ouvrir : l'échéance seule, sans
+     privilégier les dossiers non pris en charge. Un dossier ouvert hier mais
+     dû demain passe avant un dossier intact dû la semaine prochaine, et
+     c'est bien dans cet ordre qu'il faut travailler.
+
+     Plus de coupe à huit lignes : cette liste EST l'écran de travail du chef
+     de projet, et une file tronquée cachait précisément ce qui s'accumule.
+     La borne haute reste, pour qu'un compte à l'abandon ne renvoie pas mille
+     lignes d'un coup. */
   const file = miennes
     .filter((d) => attendLePM(d.statut))
-    .sort((a, b) => RANG[a.statut] - RANG[b.statut] || a.echeanceLe.getTime() - b.echeanceLe.getTime())
-    .slice(0, 8)
+    .sort((a, b) => a.echeanceLe.getTime() - b.echeanceLe.getTime() || a.createdAt.getTime() - b.createdAt.getTime())
+    .slice(0, 100)
     .map((d) => ({
       id: d.id,
       reference: d.reference,
@@ -148,6 +154,10 @@ chefProjetRouter.get("/tableau-de-bord", async (req, res) => {
       commercialNom: d.commercialNom,
       statut: d.statut,
       echeanceLe: d.echeanceLe,
+      /* La date de réception : le chef de projet doit pouvoir distinguer un
+         dossier arrivé ce matin d'un dossier posé depuis trois semaines, deux
+         situations que la seule échéance confond. */
+      soumiseLe: d.createdAt,
       urgence: urgenceDe(d.statut, d.echeanceLe),
       joursRestants: joursRestants(d.echeanceLe),
       enRetard: estEnRetard(d.statut, d.echeanceLe),
