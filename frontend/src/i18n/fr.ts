@@ -1633,6 +1633,8 @@ export const fr = {
   "cp.ligneRevisions": "{n} renvois pour correction",
   "cp.fileTitre": "Mes cotations non traitées",
   "cp.fileSousTitre": "De la plus pressante à la moins pressante",
+  "cp.nonTraitees": "Non traitées",
+  "cp.nonTraiteesNote": "Dont {n} déjà prises en charge",
   "cp.traitees": "Traitées",
   "cp.traiteesNote": "Rendues, en attente de confirmation du commercial",
   "cp.aucuneTraitee": "Aucune cotation rendue pour l'instant",
@@ -1669,6 +1671,8 @@ export const fr = {
   /* ----------------------- Les trois etats, vue du commercial */
   "cot.mEnAttente": "Demandes en attente",
   "cot.mEnAttenteNote": "Dont {n} ouvertes par le chef de projet",
+  "cot.mNonTraitees": "Non traitées",
+  "cot.mNonTraiteesNote": "Dont {n} déjà prises en charge",
   "cot.mEnAttenteVide": "Aucune demande en attente de réponse",
   "cot.mTraitees": "Demandes traitées",
   "cot.mTraiteesNote": "Dont {n} à confirmer reçues",

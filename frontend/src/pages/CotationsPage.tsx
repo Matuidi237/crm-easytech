@@ -142,10 +142,6 @@ export default function CotationsPage() {
      ferait réapparaître l'un en changeant de rôle. */
   const [filtreEtat, setFiltreEtat] = useState<EtatCommercial | "">("");
   const [filtreUrgence, setFiltreUrgence] = useState("");
-  /* Le retard n'est pas un statut : c'est une échéance dépassée sur un dossier
-     encore en attente. Il lui faut donc son propre filtre, actionné par son
-     compteur. */
-  const [filtreRetard, setFiltreRetard] = useState(false);
 
   /* Le filtre par responsable vit dans l'adresse, et lui seul : la carte
      « Mes demandes » y mène par un lien, ce qui la rend cliquable sans
@@ -260,7 +256,6 @@ export default function CotationsPage() {
     const q = recherche.trim().toLowerCase();
     return toutes
       .filter((d) => filtreStatut === "" || d.statut === filtreStatut)
-      .filter((d) => !filtreRetard || d.enRetard)
       .filter((d) => filtreEtat === "" || ETATS_COMMERCIAL[filtreEtat](d))
       .filter((d) => filtreUrgence === "" || d.urgence === filtreUrgence)
       .filter(
@@ -272,15 +267,7 @@ export default function CotationsPage() {
           d.commercialNom.toLowerCase().includes(q) ||
           (d.responsableNom ?? "").toLowerCase().includes(q)
       );
-  }, [toutes, filtreStatut, filtreRetard, filtreEtat, filtreUrgence, recherche]);
-
-  /* Un compteur cliqué deux fois annule son filtre, et choisir un statut lève
-     le filtre de retard : les deux se croisent, et les combiner sans le dire
-     donnait une liste vide qu'on ne savait pas expliquer. */
-  function basculerStatut(statut: StatutCotation) {
-    setFiltreRetard(false);
-    setFiltreStatut((v) => (v === statut ? "" : statut));
-  }
+  }, [toutes, filtreStatut, filtreEtat, filtreUrgence, recherche]);
 
   /** Heures d'attente du dossier qui attend depuis le plus longtemps. */
   const attenteLaPlusAncienne = useMemo(() => {
@@ -455,7 +442,12 @@ export default function CotationsPage() {
 
   const libelleStatut = (s: StatutCotation) => t(`cot.statut.${s}` as CleTraduction);
   const libelleUrgence = (u: UrgenceCotation) => t(`cot.urgence.${u}` as CleTraduction);
-  const libelleEtat = (e: EtatCommercial) => t(`cot.etat.${e}` as CleTraduction);
+  /* Le filtre porte les mots du compteur qui l'actionne : lire « Non traitées »
+     en haut et « En attente » dans la liste déroulante obligeait à deviner que
+     c'est la même chose. Seul le premier état change de nom, les deux autres
+     se disent pareil des deux côtés du circuit. */
+  const libelleEtat = (e: EtatCommercial) =>
+    e === "ATTENTE" && vueTraitant ? t("cot.mNonTraitees") : t(`cot.etat.${e}` as CleTraduction);
 
   /**
    * Choisit un état, et va chercher ce qu'il faut pour le montrer en entier.
@@ -593,17 +585,27 @@ export default function CotationsPage() {
   const enAttente = totaux.nonTraitees + totaux.enCours;
   const traiteesTotal = totaux.traitees + totaux.cloturees;
 
+  /* Trois états, les mêmes pour le commercial et pour le chef de projet.
+     « En attente » et « en cours » ne font qu'un : prise en charge ou non, la
+     cotation n'est pas rendue, et personne ne travaille différemment selon
+     qu'un dossier a été ouvert ou pas. La distinction reste dans la fiche, où
+     elle sert à savoir si quelqu'un s'en occupe.
+
+     Seuls les mots changent selon qui regarde : le commercial attend une
+     réponse, le chef de projet a du travail non fait. */
   const metriques = [
     {
       cle: "attente" as const,
       etat: "ATTENTE" as const,
       ton: "ambre" as const,
-      label: t("cot.mEnAttente"),
+      label: vueTraitant ? t("cot.mNonTraitees") : t("cot.mEnAttente"),
       valeur: enAttente,
       note:
         enAttente === 0
           ? t("cot.mEnAttenteVide")
-          : t("cot.mEnAttenteNote", { n: nombre(totaux.enCours) }),
+          : vueTraitant
+            ? t("cot.mNonTraiteesNote", { n: nombre(totaux.enCours) })
+            : t("cot.mEnAttenteNote", { n: nombre(totaux.enCours) }),
       Icone: IconClock,
     },
     {
@@ -624,7 +626,15 @@ export default function CotationsPage() {
       ton: "rouge" as const,
       label: t("cot.mEnRetard"),
       valeur: totaux.enRetard,
-      note: totaux.enRetard === 0 ? t("cot.mEnRetardVide") : t("cot.mEnRetardNote"),
+      note:
+        totaux.enRetard === 0
+          ? t("cot.mEnRetardVide")
+          : vueTraitant
+            ? t("cot.retardVentile", {
+                attente: nombre(totaux.enRetardAttente),
+                cours: nombre(totaux.enRetardEnCours),
+              })
+            : t("cot.mEnRetardNote"),
       Icone: IconAlert,
     },
   ];
@@ -856,55 +866,11 @@ export default function CotationsPage() {
       {/* Le commercial lit trois états, ceux de ses propres demandes. Qui
           traite ou supervise la file garde les compteurs du circuit, qui
           distinguent les étapes internes dont il est responsable. */}
-      {vueTraitant ? (
-        /* Trois compteurs qui FILTRENT. Les quatre cartes d'avant se
-           contentaient d'annoncer un chiffre : lire « 20 à prendre en charge »
-           puis aller les chercher à la main dans une liste de quarante était
-           le trajet le plus fréquent de cette page. */
-        <Encarts
-          encarts={[
-            {
-              cle: "a-prendre",
-              ton: "ambre",
-              label: t("cot.kpiEnAttente"),
-              valeur: nombre(totaux.nonTraitees),
-              note: t("cot.kpiEnAttenteNote"),
-              icone: IconClock,
-              onClick: () => basculerStatut("NON_TRAITEE"),
-              actif: filtreStatut === "NON_TRAITEE",
-            },
-            {
-              cle: "en-cours",
-              ton: "bleu",
-              label: t("cot.kpiEnCours"),
-              valeur: nombre(totaux.enCours),
-              note: t("cot.kpiEnCoursNote"),
-              icone: IconTrend,
-              onClick: () => basculerStatut("EN_COURS"),
-              actif: filtreStatut === "EN_COURS",
-            },
-            {
-              cle: "retard",
-              ton: totaux.enRetard > 0 ? "rouge" : "neutre",
-              label: t("cot.mEnRetard"),
-              valeur: nombre(totaux.enRetard),
-              note:
-                totaux.enRetard === 0
-                  ? t("cot.mEnRetardVide")
-                  : t("cot.retardVentile", {
-                      attente: nombre(totaux.enRetardAttente),
-                      cours: nombre(totaux.enRetardEnCours),
-                    }),
-              icone: IconAlert,
-              onClick: () => {
-                setFiltreStatut("");
-                setFiltreRetard((v) => !v);
-              },
-              actif: filtreRetard,
-            },
-          ]}
-        />
-      ) : vueCommerciale ? (
+      {/* Les mêmes trois compteurs pour le commercial et pour le chef de
+          projet : ce sont les trois états du circuit, et chacun filtre la
+          liste en dessous. Seul le superviseur garde les quatre cartes de
+          bilan, qui est ce qu'il vient lire. */}
+      {vueCommerciale || vueTraitant ? (
         <Encarts
           encarts={metriques.map((m) => ({
             cle: m.cle,
@@ -1435,10 +1401,13 @@ export default function CotationsPage() {
               aria-label={t("cot.recherche", { n: nombre(toutes.length) })}
             />
           </div>
-          {/* Le commercial filtre sur les trois états de ses compteurs, pas
-              sur les quatre statuts internes du circuit : un chiffre affiché
-              en haut de page doit pouvoir se retrouver dans la liste. */}
-          {vueCommerciale ? (
+          {/* On filtre sur les trois états des compteurs, pas sur les quatre
+              statuts internes du circuit : un chiffre affiché en haut de page
+              doit pouvoir se retrouver dans la liste. Le superviseur fait
+              exception, lui vient voir OÙ ça bloque, et la différence entre
+              une demande jamais ouverte et une demande en chiffrage est
+              exactement sa question. */}
+          {vueCommerciale || vueTraitant ? (
             <ListeDeroulante
               id="cot-filtre-etat"
               valeur={filtreEtat === "" ? "" : libelleEtat(filtreEtat)}
@@ -1493,7 +1462,6 @@ export default function CotationsPage() {
             <div className="empty-title">
               {recherche.trim() !== "" ||
               filtreStatut ||
-              filtreRetard ||
               filtreEtat ||
               filtreUrgence ||
               filtreResponsable
@@ -1502,7 +1470,6 @@ export default function CotationsPage() {
             </div>
             {recherche.trim() === "" &&
               !filtreStatut &&
-              !filtreRetard &&
               !filtreEtat &&
               !filtreUrgence &&
               !filtreResponsable && (

@@ -1625,6 +1625,8 @@ export const en: Record<keyof typeof fr, string> = {
   "cp.ligneRevisions": "{n} sent back for correction",
   "cp.fileTitre": "My outstanding quotations",
   "cp.fileSousTitre": "Most pressing first",
+  "cp.nonTraitees": "Outstanding",
+  "cp.nonTraiteesNote": "{n} of them already picked up",
   "cp.traitees": "Delivered",
   "cp.traiteesNote": "Sent back, awaiting the salesperson's confirmation",
   "cp.aucuneTraitee": "No quotation delivered yet",
@@ -1661,6 +1663,8 @@ export const en: Record<keyof typeof fr, string> = {
   /* --------------------- The three states, salesperson view */
   "cot.mEnAttente": "Requests pending",
   "cot.mEnAttenteNote": "{n} of them opened by the project manager",
+  "cot.mNonTraitees": "Outstanding",
+  "cot.mNonTraiteesNote": "{n} of them already picked up",
   "cot.mEnAttenteVide": "No request awaiting an answer",
   "cot.mTraitees": "Requests completed",
   "cot.mTraiteesNote": "{n} of them still to confirm as received",

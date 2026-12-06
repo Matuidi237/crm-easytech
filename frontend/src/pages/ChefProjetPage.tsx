@@ -134,12 +134,20 @@ export default function ChefProjetPage() {
                attendent. Le rouge est réservé au retard effectif, et deux
                cartes rouges côte à côte ne hiérarchisent plus rien. */
             ton: "ambre",
-            label: t("cp.aPrendreEnCharge"),
-            valeur: nombre(charge.aPrendreEnCharge),
+            label: t("cp.nonTraitees"),
+            /* Prises en charge ou non : dans les deux cas la cotation n'est
+               pas rendue, et le travail reste à faire. Les compter séparément
+               donnait deux chiffres pour un seul état, et aucun des deux ne
+               répondait à « combien me reste-t-il ». La distinction survit
+               dans la note et dans la file, où elle dit si quelqu'un s'en
+               occupe déjà. */
+            valeur: nombre(charge.aPrendreEnCharge + charge.enTraitement),
             note:
-              charge.plusLongueAttenteH === null
-                ? t("cp.aucuneAttente")
-                : t("cp.attenteNote", { valeur: delai(charge.plusLongueAttenteH) }),
+              charge.enTraitement > 0
+                ? t("cp.nonTraiteesNote", { n: nombre(charge.enTraitement) })
+                : charge.plusLongueAttenteH === null
+                  ? t("cp.aucuneAttente")
+                  : t("cp.attenteNote", { valeur: delai(charge.plusLongueAttenteH) }),
             icone: IconInbox,
           },
           {
