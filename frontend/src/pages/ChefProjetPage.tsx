@@ -5,10 +5,10 @@ import type { CleTraduction } from "../i18n";
 import { useAuth } from "../AuthContext";
 import { useLangue } from "../i18n";
 import Encarts from "../components/Encarts";
-import { IconAlert, IconCheck, IconClock, IconInbox, IconSearch } from "../components/Icons";
+import { IconAlert, IconCheck, IconInbox, IconSearch } from "../components/Icons";
 
 /** Les filtres de la file, dans l'ordre où ils se présentent. */
-type Filtre = "TOUTES" | "RETARD" | "URGENTES" | "NON_PRISES";
+type Filtre = "TOUTES" | "RETARD" | "URGENTES";
 
 /**
  * Tableau de bord du chef de projet.
@@ -47,7 +47,6 @@ export default function ChefProjetPage() {
     return file.filter((d) => {
       if (filtre === "RETARD" && !d.enRetard) return false;
       if (filtre === "URGENTES" && d.urgence !== "HAUTE" && d.urgence !== "CRITIQUE") return false;
-      if (filtre === "NON_PRISES" && d.priseEnCharge) return false;
       if (q === "") return true;
       return (
         d.reference.toLowerCase().includes(q) ||
@@ -113,11 +112,6 @@ export default function ChefProjetPage() {
       libelle: t("cp.filtreUrgentes"),
       compte: file.filter((d) => d.urgence === "HAUTE" || d.urgence === "CRITIQUE").length,
     },
-    {
-      cle: "NON_PRISES",
-      libelle: t("cp.filtreNonPrises"),
-      compte: file.filter((d) => !d.priseEnCharge).length,
-    },
   ];
 
   return (
@@ -135,19 +129,14 @@ export default function ChefProjetPage() {
                cartes rouges côte à côte ne hiérarchisent plus rien. */
             ton: "ambre",
             label: t("cp.nonTraitees"),
-            /* Prises en charge ou non : dans les deux cas la cotation n'est
-               pas rendue, et le travail reste à faire. Les compter séparément
-               donnait deux chiffres pour un seul état, et aucun des deux ne
-               répondait à « combien me reste-t-il ». La distinction survit
-               dans la note et dans la file, où elle dit si quelqu'un s'en
-               occupe déjà. */
+            /* Tout ce qui lui est affecté et qu'il n'a pas rendu. Il n'y a
+               plus qu'un seul état avant le chiffrage, depuis le retrait de la
+               prise en charge. */
             valeur: nombre(charge.aPrendreEnCharge + charge.enTraitement),
             note:
-              charge.enTraitement > 0
-                ? t("cp.nonTraiteesNote", { n: nombre(charge.enTraitement) })
-                : charge.plusLongueAttenteH === null
-                  ? t("cp.aucuneAttente")
-                  : t("cp.attenteNote", { valeur: delai(charge.plusLongueAttenteH) }),
+              charge.plusLongueAttenteH === null
+                ? t("cp.aucuneAttente")
+                : t("cp.attenteNote", { valeur: delai(charge.plusLongueAttenteH) }),
             icone: IconInbox,
           },
           {
@@ -272,12 +261,6 @@ export default function ChefProjetPage() {
                           {t(`cot.urgence.${d.urgence}` as CleTraduction)}
                         </span>
                       )
-                    )}
-                    {!d.priseEnCharge && (
-                      <span className="cp-non-prise" title={t("cp.nonPriseInfo")}>
-                        <IconClock size={13} />
-                        {t("cp.nonPrise")}
-                      </span>
                     )}
                   </span>
                 </Link>

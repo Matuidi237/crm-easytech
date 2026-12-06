@@ -1432,6 +1432,7 @@ export const en: Record<keyof typeof fr, string> = {
   "cot.mesDemandes": "My requests",
   "cot.voirMesDemandes": "View my cases",
   "cot.kpiMesDemandesNote": "{n} to pick up",
+  "cot.kpiMesDemandesNote2": "Those you are the designated owner of",
   "cot.kpiMesDemandesAucune": "Nothing assigned to you",
   "cot.priseEnCharge": "Picked up",
   "cot.aPrendreEnCharge": "To pick up",

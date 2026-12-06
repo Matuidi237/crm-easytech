@@ -17,7 +17,6 @@ import {
   supprimerMemoCotation,
   fetchCotation,
   fetchCotations,
-  prendreEnChargeCotation,
   reaffecterCotation,
   receptionnerCotation,
   repondreCotation,
@@ -71,7 +70,11 @@ const VIDE = {
   piece: null as File | null,
 };
 
-const STATUTS: StatutCotation[] = ["NON_TRAITEE", "EN_COURS", "TRAITEE", "CLOTUREE"];
+/* Trois étapes depuis le retrait de la prise en charge : affectée et non
+   traitée, rendue, puis close sur confirmation du commercial. « En cours »
+   reste dans l'énumération pour les dossiers anciens, mais rien ne le produit
+   plus et il n'a donc plus à être proposé au filtre. */
+const STATUTS: StatutCotation[] = ["NON_TRAITEE", "TRAITEE", "CLOTUREE"];
 
 /**
  * Les trois états que lit le commercial, et comment ils se calculent.
@@ -329,18 +332,6 @@ export default function CotationsPage() {
     setDetail(d);
     try {
       setDetail(await fetchCotation(d.id));
-    } catch (err) {
-      setErreur((err as Error).message);
-    }
-  }
-
-  async function prendreEnCharge(d: DemandeCotation) {
-    setErreur(null);
-    try {
-      const maj = await prendreEnChargeCotation(d.id);
-      setDetail(maj);
-      setSucces(t("cot.priseEnChargeFaite", { reference: maj.reference }));
-      recharger();
     } catch (err) {
       setErreur((err as Error).message);
     }
@@ -694,9 +685,7 @@ export default function CotationsPage() {
           label: t("cot.mesDemandes"),
           valeur: nombre(totaux.mesDemandes),
           note:
-            totaux.mesDemandes === 0
-              ? t("cot.kpiMesDemandesAucune")
-              : t("cot.kpiMesDemandesNote", { n: nombre(totaux.aPrendreEnCharge) }),
+            totaux.mesDemandes === 0 ? t("cot.kpiMesDemandesAucune") : t("cot.kpiMesDemandesNote2"),
           icone: IconUserCircle,
           fg: "#0c8074",
           bg: "#e2f4f1",
@@ -809,22 +798,12 @@ export default function CotationsPage() {
             {d.responsableNom ?? t("cot.nonAffectee")}
           </span>
         </div>
-        {/* Prise en charge ou non : l'écart entre les deux est ce que cette
-            refonte rend visible. */}
-        <span className={`etat ${d.priseEnChargeLe ? "etat-bon" : "etat-alerte"}`}>
-          {d.priseEnChargeLe ? t("cot.priseEnCharge") : t("cot.aPrendreEnCharge")}
-        </span>
+        {/* Plus d'état « à prendre en charge » : la demande est affectée dès
+            la soumission, et le seul geste attendu du responsable est de
+            rendre le chiffrage. L'état du dossier est son statut, écrit en
+            haut de la fiche, et le répéter ici disait deux fois la même
+            chose en des mots différents. */}
         <div className="cot-responsable-actions">
-          {droits.traiter &&
-            d.priseEnChargeLe === null &&
-            d.enCircuit &&
-            d.statut !== "TRAITEE" &&
-            (d.responsableId === null || d.responsableId === utilisateur?.id) && (
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => prendreEnCharge(d)}>
-                <IconCheck size={15} />
-                {t("cot.prendreEnCharge")}
-              </button>
-            )}
           {droits.affecter && d.statut !== "CLOTUREE" && (
             <button
               type="button"
@@ -1279,10 +1258,13 @@ export default function CotationsPage() {
                 </ol>
               </section>
 
+              {/* Plus de condition de prise en charge : elle n'existe plus, et
+                  la garder aurait caché le formulaire de réponse à tout le
+                  monde. Le responsable désigné peut rendre son chiffrage dès
+                  qu'il a la demande. */}
               {droits.traiter &&
                 detail.statut !== "CLOTUREE" &&
-                detail.responsableId === utilisateur?.id &&
-                detail.priseEnChargeLe !== null && (
+                detail.responsableId === utilisateur?.id && (
                   <form className="cot-action" onSubmit={envoyerReponse}>
                     <span className="cot-sous-titre">
                       {detail.statut === "TRAITEE" ? t("cot.corrigerCotation") : t("cot.rendreCotation")}
@@ -1548,12 +1530,6 @@ export default function CotationsPage() {
                         <span className="cot-qui">
                           <span className="cot-qui-pastille">{initiale(d.responsableNom)}</span>
                           <span className="cot-qui-nom">{d.responsableNom}</span>
-                          {/* Affectée mais pas entamée : le point qui manquait. */}
-                          {d.enAttenteDePriseEnCharge && (
-                            <span className="cot-qui-attente" title={t("cot.aPrendreEnCharge")}>
-                              <IconClock size={13} />
-                            </span>
-                          )}
                         </span>
                       ) : (
                         <span className="muted-3">{t("cot.nonAffectee")}</span>

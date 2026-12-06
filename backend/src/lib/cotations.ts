@@ -9,8 +9,21 @@
 
 import type { StatutCotation } from "@prisma/client";
 
-/** Les statuts dans l'ordre du circuit, de la soumission à la sortie. */
-export const STATUTS: StatutCotation[] = ["NON_TRAITEE", "EN_COURS", "TRAITEE", "CLOTUREE"];
+/**
+ * Les statuts dans l'ordre du circuit, de la soumission à la sortie.
+ *
+ * Trois étapes depuis décembre 2026, et non plus quatre. « En cours » a été
+ * retiré du circuit avec le geste qui le produisait, la prise en charge : la
+ * demande est affectée dès la soumission, elle reste non traitée jusqu'à ce
+ * que le chef de projet rende son chiffrage, et elle sort quand le commercial
+ * confirme l'avoir reçu.
+ *
+ * La valeur reste déclarée dans l'énumération Prisma parce que des demandes
+ * closes l'ont portée : la retirer de la base réécrirait leur histoire. Rien
+ * ne la produit plus, et la migration a basculé les dossiers vivants qui la
+ * portaient encore.
+ */
+export const STATUTS: StatutCotation[] = ["NON_TRAITEE", "TRAITEE", "CLOTUREE"];
 
 /**
  * Une demande encore dans le circuit.
@@ -24,7 +37,13 @@ export function estEnCircuit(statut: StatutCotation): boolean {
   return statut !== "CLOTUREE";
 }
 
-/** Une demande qui attend encore un geste du chef de projet. */
+/**
+ * Une demande qui attend encore un geste du chef de projet.
+ *
+ * « EN_COURS » y figure encore pour les dossiers anciens qui le portent : le
+ * statut n'est plus produit, mais un dossier clos sous l'ancien circuit doit
+ * continuer d'être compté comme il l'était.
+ */
 export function attendLePM(statut: StatutCotation): boolean {
   return statut === "NON_TRAITEE" || statut === "EN_COURS";
 }

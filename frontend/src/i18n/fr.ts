@@ -1438,6 +1438,7 @@ export const fr = {
   "cot.mesDemandes": "Mes demandes",
   "cot.voirMesDemandes": "Voir mes dossiers",
   "cot.kpiMesDemandesNote": "{n} à prendre en charge",
+  "cot.kpiMesDemandesNote2": "Dont vous êtes le responsable désigné",
   "cot.kpiMesDemandesAucune": "Rien ne vous est affecté",
   "cot.priseEnCharge": "Prise en charge",
   "cot.aPrendreEnCharge": "À prendre en charge",

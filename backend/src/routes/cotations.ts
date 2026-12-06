@@ -146,22 +146,21 @@ function enrichir(d: DemandeBrute) {
     /* L'urgence se déduit de l'échéance et ne se saisit jamais : un champ de
        priorité libre finit par être coché « haute » par tout le monde. */
     urgence: urgenceDe(d.statut, d.echeanceLe),
-    /* Affectée mais pas encore entamée. C'est l'état le plus utile à
-       surveiller : le dossier a un nom dessus et personne n'y a touché. */
+    /* Conservé pour les dossiers anciens, seuls à porter une date de prise en
+       charge. Le geste n'existe plus : la demande est affectée dès la
+       soumission et attend son chiffrage, sans étape intermédiaire. */
     enAttenteDePriseEnCharge: d.priseEnChargeLe === null && attendLePM(d.statut),
-    /* Deux délais distincts, parce qu'ils accusent deux personnes
-       différentes : le temps d'attente avant que le chef de projet ouvre la
-       demande, et le temps de chiffrage une fois ouverte. Les confondre
-       empêcherait de savoir si le problème est la charge ou la réactivité. */
     heuresAvantPriseEnCharge:
       d.priseEnChargeLe !== null
         ? Math.round(((d.priseEnChargeLe.getTime() - d.createdAt.getTime()) / 3_600_000) * 10) / 10
         : null,
+    /* Un seul délai, de la soumission au chiffrage rendu. Il partait de la
+       prise en charge, ce qui retranchait l'attente qui la précédait : un
+       dossier pouvait dormir une semaine et afficher deux heures de
+       traitement. */
     heuresDeTraitement:
       d.traiteeLe !== null
-        ? Math.round(
-            ((d.traiteeLe.getTime() - (d.priseEnChargeLe ?? d.createdAt).getTime()) / 3_600_000) * 10
-          ) / 10
+        ? Math.round(((d.traiteeLe.getTime() - d.createdAt.getTime()) / 3_600_000) * 10) / 10
         : null,
   };
 }
@@ -309,8 +308,10 @@ cotationsRouter.get("/", async (req, res) => {
       heuresMoyennesPriseEnCharge: delaiMoyenHeures(
         pourMesure.map((d) => ({ debut: d.createdAt, fin: d.priseEnChargeLe }))
       ),
+      /* De la soumission au chiffrage rendu : c'est le délai que le commercial
+         constate, et le seul qui reste mesurable sans prise en charge. */
       heuresMoyennesTraitement: delaiMoyenHeures(
-        pourMesure.map((d) => ({ debut: d.priseEnChargeLe ?? d.createdAt, fin: d.traiteeLe }))
+        pourMesure.map((d) => ({ debut: d.createdAt, fin: d.traiteeLe }))
       ),
       /* Part des demandes rendues avant l'échéance annoncée. C'est la seule
          mesure qui juge le circuit sur la promesse faite au commercial, et non
@@ -356,76 +357,8 @@ cotationsRouter.get("/:id", async (req, res) => {
 });
 
 /* ==========================================================================
-   Affectation et prise en charge
+   Affectation
    ========================================================================== */
-
-/**
- * Le chef de projet déclare commencer le chiffrage.
- *
- * Réservé au responsable désigné. Deux comptes ne peuvent pas prendre en
- * charge le même dossier : le second se voit refuser, avec le nom du premier,
- * ce qui vaut mieux que deux chiffrages menés en parallèle sans que personne
- * ne le sache.
- *
- * Une demande que la répartition n'a pu attribuer à personne reste ouverte au
- * premier chef de projet qui s'en saisit, et l'affectation suit.
- */
-cotationsRouter.post("/:id/prise-en-charge", async (req, res) => {
-  const moi = req.utilisateur!;
-  if (!peut(moi.role, "cotations.traiter")) {
-    return res.status(403).json({ error: "Votre rôle ne permet pas de traiter les cotations." });
-  }
-
-  const demande = await prisma.demandeCotation.findUnique({
-    where: { id: req.params.id },
-    select: { id: true, statut: true, responsableId: true, responsableNom: true, priseEnChargeLe: true, traiteParNom: true },
-  });
-  if (!demande) return res.status(404).json({ error: "Demande de cotation introuvable." });
-
-  if (demande.responsableId !== null && demande.responsableId !== moi.id) {
-    return res.status(409).json({
-      error: `Cette demande est sous la responsabilité de ${demande.responsableNom}.`,
-    });
-  }
-  if (demande.priseEnChargeLe !== null) {
-    return res.status(409).json({
-      error: `Cette demande est déjà prise en charge par ${demande.traiteParNom}.`,
-    });
-  }
-  if (!attendLePM(demande.statut)) {
-    return res.status(409).json({ error: "Cette demande n'attend plus de chiffrage." });
-  }
-
-  const maintenant = new Date();
-  const maj = await prisma.demandeCotation.update({
-    where: { id: demande.id },
-    data: {
-      statut: "EN_COURS",
-      priseEnChargeLe: maintenant,
-      traiteParId: moi.id,
-      traiteParNom: moi.nomComplet,
-      /* Se saisir d'une demande orpheline, c'est en devenir responsable. La
-         laisser sans responsable ferait mentir la vue de répartition. */
-      ...(demande.responsableId === null
-        ? { responsableId: moi.id, responsableNom: moi.nomComplet, affecteeLe: maintenant }
-        : {}),
-    },
-    select: SELECT_DEMANDE,
-  });
-
-  if (demande.responsableId === null) {
-    await prisma.affectationCotation.create({
-      data: {
-        demandeId: demande.id,
-        nouveauResponsableId: moi.id,
-        nouveauResponsableNom: moi.nomComplet,
-        parNom: moi.nomComplet,
-      },
-    });
-  }
-
-  res.json(enrichir(maj));
-});
 
 /**
  * Changer le responsable d'une demande.
@@ -434,10 +367,10 @@ cotationsRouter.post("/:id/prise-en-charge", async (req, res) => {
  * les deux responsables se renvoyer la faute six mois plus tard, et c'est
  * précisément la trace que ce module doit garder.
  *
- * La prise en charge du précédent responsable n'est pas effacée : son travail
- * a eu lieu, et le faire disparaître rendrait l'historique mensonger. Le
- * nouveau responsable devra reprendre en charge, ce qui est l'aveu honnête que
- * le dossier repart.
+ * Il n'y a plus de prise en charge à défaire depuis décembre 2026 : la demande
+ * est affectée dès la soumission et reste non traitée jusqu'au chiffrage. La
+ * réaffectation ne fait donc que changer de nom, et l'historique des
+ * affectations garde la trace du précédent.
  */
 cotationsRouter.post("/:id/reaffectation", async (req, res) => {
   const moi = req.utilisateur!;
@@ -493,9 +426,10 @@ cotationsRouter.post("/:id/reaffectation", async (req, res) => {
         responsableId: nouveau.id,
         responsableNom: nouveau.nomComplet,
         affecteeLe: maintenant,
-        /* Le dossier repart : il attend de nouveau d'être pris en charge, par
-           quelqu'un d'autre. Garder « en traitement » laisserait croire que
-           quelqu'un y travaille. */
+        /* Un dossier ancien resté « en traitement » repart non traité, et perd
+           le nom de celui qui s'en occupait : il ne s'en occupe plus. Le
+           statut n'est plus produit, mais des dossiers vivants peuvent encore
+           le porter le temps que la migration soit passée partout. */
         statut: demande.statut === "EN_COURS" ? "NON_TRAITEE" : demande.statut,
         ...(demande.statut === "EN_COURS"
           ? { priseEnChargeLe: null, traiteParId: null, traiteParNom: null }
@@ -753,13 +687,12 @@ cotationsRouter.post("/:id/reponse", upload.single("piece"), async (req, res) =>
     data: {
       statut: "TRAITEE",
       traiteeLe: new Date(),
+      /* Qui a chiffré, renseigné au moment où il rend. C'était jusqu'ici la
+         prise en charge qui portait ce nom ; sans elle, c'est le geste de
+         rendre qui le pose, et c'est de toute façon le seul moment où il est
+         certain. */
       traiteParId: moi.id,
       traiteParNom: moi.nomComplet,
-      /* Une demande rendue sans avoir été marquée prise en charge garde quand
-         même une date de prise en charge : sans elle, le délai de traitement
-         se calculerait depuis la soumission et accuserait le chef de projet de
-         l'attente qui l'a précédé. */
-      priseEnChargeLe: demande.priseEnChargeLe ?? new Date(),
       reponse,
       ...(piece
         ? {
