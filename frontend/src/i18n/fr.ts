@@ -1305,6 +1305,18 @@ export const fr = {
   "ve.aChiffrer": "À chiffrer",
   "hv.nLignes": "{n} lignes",
   "hv.ligneN": "Ligne {n}",
+  "hv.ajouterLigne": "Ajouter une ligne",
+  "hv.retirerLigne": "Retirer la ligne {produit}",
+  "hv.dateHeritee": "Celle de la commande.",
+  "hv.ligneAjoutee": "La ligne a été ajoutée à la commande.",
+  "hv.ligneRetiree": "La ligne a été retirée.",
+  "hv.commandeRetiree": "La commande a été supprimée.",
+  "hv.confirmerLigne":
+    "Retirer la ligne « {produit} » de cette commande ? Le chiffre d'affaires et la commission seront recalculés.",
+  "hv.confirmerCommande":
+    "C'est la seule ligne de la commande {reference} : la retirer supprime la commande et sa référence. Continuer ?",
+  "hv.consequenceAjout":
+    "Cette ligne rejoint la commande : même client, même référence, même date. Elle ajoute son montant au chiffre d'affaires et produit sa propre commission. Son prix d'achat reste à renseigner par la direction.",
   "hv.corriger": "Corriger cette ligne",
   "hv.corrigerLigne": "Corriger la ligne {produit}",
   "hv.prixUnitaire": "Prix unitaire",

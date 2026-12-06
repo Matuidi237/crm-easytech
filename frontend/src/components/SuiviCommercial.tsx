@@ -5,9 +5,11 @@ import {
   StatutCotation,
   SuiviCommercial as Suivi,
   VenteCommercial,
+  ajouterLigneVente,
   enregistrerObjectif,
   fetchSuiviCommercial,
   modifierVente,
+  supprimerVente,
   type NatureVente,
 } from "../api";
 import { useAuth } from "../AuthContext";
@@ -146,6 +148,9 @@ export default function SuiviCommercial({
      l'historique plutôt que de s'empiler dessus : deux surfaces modales
      superposées, on ne sait plus laquelle se ferme. */
   const [venteEnEdition, setVenteEnEdition] = useState<VenteCommercial | null>(null);
+  /* La commande à laquelle on ajoute une ligne, désignée par l'une des siennes :
+     le serveur en tire le client, la référence et la date. */
+  const [ligneAAjouter, setLigneAAjouter] = useState<VenteCommercial | null>(null);
   const [formVente, setFormVente] = useState(FORMULAIRE_VENTE_VIDE);
   const [erreurVente, setErreurVente] = useState<string | null>(null);
 
@@ -221,6 +226,75 @@ export default function SuiviCommercial({
     const n = Number(brut);
     return Number.isFinite(n) && n > 0 ? montantCompact(n) : null;
   }, [form.cibleCaXAF, montantCompact]);
+
+  /**
+   * Retire une ligne.
+   *
+   * La confirmation dit ce qui va disparaître, et elle change de texte quand
+   * c'est la dernière ligne : on ne supprime alors pas une ligne mais la
+   * commande et sa référence Zoho. Le serveur refuse ce cas sans l'intention
+   * explicite, et c'est elle qu'on lui renvoie.
+   */
+  /* Une seule fenêtre sert à corriger et à ajouter : ces deux dérivés disent
+     laquelle des deux intentions est en cours. */
+  const ligneEnForme = venteEnEdition ?? ligneAAjouter;
+  const enAjout = ligneAAjouter !== null;
+
+  function fermerLigne() {
+    setVenteEnEdition(null);
+    setLigneAAjouter(null);
+    setErreurVente(null);
+  }
+
+  async function retirerLigne(v: VenteCommercial, seule: boolean) {
+    const question = seule
+      ? t("hv.confirmerCommande", { reference: v.referenceCommande ?? v.produit })
+      : t("hv.confirmerLigne", { produit: v.produit });
+    if (!window.confirm(question)) return;
+    try {
+      await supprimerVente(v.id, seule);
+      setSucces(seule ? t("hv.commandeRetiree") : t("hv.ligneRetiree"));
+      onVenteModifiee();
+    } catch (err) {
+      setErreur((err as Error).message);
+    }
+  }
+
+  async function soumettreAjout(e: FormEvent) {
+    e.preventDefault();
+    if (!ligneAAjouter) return;
+    const quantite = Number(formVente.quantite);
+    const prixVente = Number(formVente.prixVente);
+    if (!formVente.produit.trim()) return setErreurVente(t("hv.produitRequis"));
+    if (!Number.isInteger(quantite) || quantite < 1) return setErreurVente(t("hv.quantiteInvalide"));
+    if (!Number.isFinite(prixVente) || prixVente < 0) return setErreurVente(t("hv.prixInvalide"));
+
+    setErreurVente(null);
+    setEnvoi(true);
+    try {
+      await ajouterLigneVente(ligneAAjouter.id, {
+        produit: formVente.produit.trim(),
+        nature: formVente.nature,
+        quantite,
+        prixVente,
+      });
+      setSucces(t("hv.ligneAjoutee"));
+      setLigneAAjouter(null);
+      onVenteModifiee();
+    } catch (err) {
+      setErreurVente((err as Error).message);
+    } finally {
+      setEnvoi(false);
+    }
+  }
+
+  /* Le formulaire d'ajout part vide, sauf la date qui n'est pas de la partie :
+     la ligne hérite de celle de la commande. */
+  useEffect(() => {
+    if (!ligneAAjouter) return;
+    setFormVente({ ...FORMULAIRE_VENTE_VIDE, dateVente: ligneAAjouter.dateVente.slice(0, 10) });
+    setErreurVente(null);
+  }, [ligneAAjouter]);
 
   /* Le formulaire se remplit de la ligne choisie, et se vide en partant. */
   useEffect(() => {
@@ -688,6 +762,11 @@ export default function SuiviCommercial({
                       setVolet(null);
                       setVenteEnEdition(v);
                     }}
+                    onAjouterLigne={(v) => {
+                      setVolet(null);
+                      setLigneAAjouter(v);
+                    }}
+                    onRetirerLigne={retirerLigne}
                   />
                 ))}
             </div>
@@ -695,32 +774,36 @@ export default function SuiviCommercial({
         </div>
       )}
 
-      {/* --- Correction d'une ligne de commande -------------------------- */}
-      {venteEnEdition && (
-        <div className="modal-backdrop" onClick={() => setVenteEnEdition(null)}>
+      {/* --- Correction ou ajout d'une ligne ----------------------------- */}
+      {/* Une seule fenêtre pour les deux : ce sont les mêmes champs, le même
+          total recalculé et les mêmes refus. Deux formulaires jumeaux auraient
+          divergé à la première retouche. La date n'y figure qu'en correction :
+          une ligne ajoutée hérite de celle de sa commande. */}
+      {ligneEnForme && (
+        <div className="modal-backdrop" onClick={fermerLigne}>
           <form
             className="modal modal-forme vente-correction"
             onClick={(e) => e.stopPropagation()}
-            onSubmit={soumettreVente}
+            onSubmit={enAjout ? soumettreAjout : soumettreVente}
             role="dialog"
             aria-modal
-            aria-label={t("hv.corriger")}
+            aria-label={enAjout ? t("hv.ajouterLigne") : t("hv.corriger")}
           >
             <header className="modal-forme-tete">
               <div>
-                <h3>{t("hv.corriger")}</h3>
+                <h3>{enAjout ? t("hv.ajouterLigne") : t("hv.corriger")}</h3>
                 {/* Ce qui n'est pas modifiable ici, dit tout de suite : le
                     client et la référence identifient le document d'origine,
                     les changer reviendrait à enregistrer une autre vente. */}
                 <p className="suivi-fenetre-sous">
-                  {venteEnEdition.clientNom}
-                  {venteEnEdition.referenceCommande ? ` · ${venteEnEdition.referenceCommande}` : ""}
+                  {ligneEnForme.clientNom}
+                  {ligneEnForme.referenceCommande ? ` · ${ligneEnForme.referenceCommande}` : ""}
                 </p>
               </div>
               <button
                 type="button"
                 className="icon-btn"
-                onClick={() => setVenteEnEdition(null)}
+                onClick={fermerLigne}
                 aria-label={t("commun.fermer")}
               >
                 <IconClose size={18} />
@@ -764,7 +847,12 @@ export default function SuiviCommercial({
                     type="date"
                     value={formVente.dateVente}
                     onChange={(e) => setFormVente((f) => ({ ...f, dateVente: e.target.value }))}
+                    /* En ajout, la date est celle de la commande et ne se
+                       choisit pas : deux lignes d'un même document datées
+                       différemment tomberaient dans deux mois distincts. */
+                    disabled={enAjout}
                   />
+                  {enAjout && <div className="field-hint">{t("hv.dateHeritee")}</div>}
                 </div>
               </div>
 
@@ -806,7 +894,9 @@ export default function SuiviCommercial({
                 <strong>{totalLigne === null ? "-" : montant(totalLigne)}</strong>
               </p>
 
-              <p className="objectif-engagement">{t("hv.consequence")}</p>
+              <p className="objectif-engagement">
+                {enAjout ? t("hv.consequenceAjout") : t("hv.consequence")}
+              </p>
             </div>
 
             <div className="modal-forme-pied objectif-fenetre">
@@ -817,7 +907,7 @@ export default function SuiviCommercial({
                 </span>
               )}
               <div className="form-actions">
-                <button type="button" className="btn btn-ghost" onClick={() => setVenteEnEdition(null)}>
+                <button type="button" className="btn btn-ghost" onClick={fermerLigne}>
                   <IconClose size={15} />
                   {t("commun.annuler")}
                 </button>

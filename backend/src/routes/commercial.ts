@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { Prisma } from "@prisma/client";
+import { Prisma, type RoleUtilisateur } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { BAREME_PCT, commissionDe, tauxEffectif, type NatureVente } from "../lib/commissions.js";
 import {
@@ -1521,6 +1521,32 @@ commercialRouter.post("/ventes", async (req, res) => {
 
 /** Annule une vente saisie par erreur, à condition qu'elle soit la sienne. */
 /**
+ * Qui a le droit de toucher à la ligne d'un vendeur donné.
+ *
+ * Le vendeur lui-même, et son encadrant. Le périmètre est celui qui sert
+ * partout ailleurs, et il teste le rôle et non une capacité : une capacité
+ * nouvelle n'atteindrait jamais les rôles déjà surchargés en production.
+ *
+ * « null » en retour de perimetreVendeurs signifie « aucune restriction »,
+ * donc la direction. Une vente dont le vendeur a été supprimé n'appartient à
+ * l'équipe de personne : seule la direction peut encore y toucher.
+ */
+async function peutToucher(
+  moi: { id: string; role: RoleUtilisateur },
+  vendeurId: string | null
+): Promise<boolean> {
+  if (vendeurId === moi.id) return true;
+  const equipe = await perimetreVendeurs(moi);
+  if (equipe === null) return true;
+  if (vendeurId === null) return false;
+  const trouve = await prisma.utilisateur.findFirst({
+    where: { AND: [{ id: vendeurId }, equipe] },
+    select: { id: true },
+  });
+  return trouve !== null;
+}
+
+/**
  * Correction d'une ligne de commande déjà enregistrée.
  *
  * Une saisie se trompe : un chiffre inversé dans un prix, une quantité, une
@@ -1562,20 +1588,8 @@ commercialRouter.patch("/ventes/:id", async (req, res) => {
      périmètre. */
   if (!vente) return res.status(404).json({ error: "Vente introuvable." });
 
-  if (vente.vendeurId !== moi.id) {
-    const equipe = await perimetreVendeurs(moi);
-    /* « null » signifie « aucune restriction », donc la direction. Une vente
-       dont le vendeur a été supprimé n'appartient à l'équipe de personne :
-       seule la direction peut encore la corriger. */
-    const autorise =
-      equipe === null
-        ? true
-        : vente.vendeurId !== null &&
-          (await prisma.utilisateur.findFirst({
-            where: { AND: [{ id: vente.vendeurId }, equipe] },
-            select: { id: true },
-          })) !== null;
-    if (!autorise) return res.status(404).json({ error: "Vente introuvable." });
+  if (!(await peutToucher(moi, vente.vendeurId))) {
+    return res.status(404).json({ error: "Vente introuvable." });
   }
 
   /* Même règle que la suppression : une commission versée a quitté l'outil, et
@@ -1650,24 +1664,134 @@ commercialRouter.patch("/ventes/:id", async (req, res) => {
   res.json({ ok: true, vente: misAJour });
 });
 
-commercialRouter.delete("/ventes/:id", async (req, res) => {
+/**
+ * Ajout d'une ligne à une commande déjà enregistrée.
+ *
+ * Un document Zoho se complète : une ligne oubliée à la saisie, un article
+ * ajouté par le client avant livraison. Jusqu'ici il fallait supprimer toute
+ * la commande et la ressaisir, ce qui butait sur l'unicité de la référence et
+ * faisait perdre les lignes déjà chiffrées par la direction.
+ *
+ * La nouvelle ligne hérite du client, du vendeur, de la référence et de la
+ * date de la commande : ce sont les attributs du DOCUMENT, pas de la ligne, et
+ * les laisser saisir à nouveau permettrait de fabriquer une commande dont les
+ * lignes se contrediraient.
+ *
+ * Le vendeur reste celui de la commande, même quand c'est l'encadrant qui
+ * ajoute : la commission appartient à celui qui a vendu.
+ */
+commercialRouter.post("/ventes/:id/lignes", async (req, res) => {
   const moi = req.utilisateur!;
-  const vente = await prisma.vente.findFirst({
-    where: { id: req.params.id, vendeurId: moi.id },
-    select: { id: true, commissionVerseeLe: true },
+  const corps = req.body as {
+    produit?: string;
+    nature?: string;
+    quantite?: number;
+    prixVente?: number;
+  };
+
+  const modele = await prisma.vente.findUnique({
+    where: { id: req.params.id },
+    select: {
+      vendeurId: true,
+      vendeurNom: true,
+      clientId: true,
+      clientNom: true,
+      referenceCommande: true,
+      dateVente: true,
+    },
+  });
+  if (!modele) return res.status(404).json({ error: "Vente introuvable." });
+  if (!(await peutToucher(moi, modele.vendeurId))) {
+    return res.status(404).json({ error: "Vente introuvable." });
+  }
+
+  /* Sans référence, la ligne n'appartient à aucun document : lui en accoler
+     une seconde créerait une commande qui n'existe nulle part dans Zoho. */
+  if (!modele.referenceCommande) {
+    return res.status(409).json({
+      error: "Cette vente ne porte pas de référence de commande : aucune ligne ne peut y être rattachée.",
+    });
+  }
+
+  const produit = (corps.produit ?? "").trim();
+  if (!produit) return res.status(400).json({ error: "Le produit ou service est obligatoire." });
+
+  const nature = corps.nature === "MATERIEL" || corps.nature === "SERVICE" ? corps.nature : null;
+  if (!nature) return res.status(400).json({ error: "Précisez matériel ou service." });
+
+  const quantite = Number(corps.quantite);
+  if (!Number.isInteger(quantite) || quantite < 1) {
+    return res.status(400).json({ error: "La quantité doit être un entier d'au moins 1." });
+  }
+
+  const prixVente = montantValide(corps.prixVente);
+  if (prixVente === null) return res.status(400).json({ error: "Le prix de vente est invalide." });
+
+  /* Une commande ne grossit pas indéfiniment : même borne qu'à la saisie. */
+  const dejaPresentes = await prisma.vente.count({
+    where: { referenceCommande: modele.referenceCommande },
+  });
+  if (dejaPresentes >= 50) {
+    return res.status(409).json({ error: "Cette commande comporte déjà trop de lignes." });
+  }
+
+  const ligne = await prisma.vente.create({
+    data: {
+      clientId: modele.clientId,
+      clientNom: modele.clientNom,
+      vendeurId: modele.vendeurId,
+      vendeurNom: modele.vendeurNom,
+      referenceCommande: modele.referenceCommande,
+      dateVente: modele.dateVente,
+      produit,
+      nature,
+      quantite,
+      prixVente: new Prisma.Decimal(prixVente),
+    },
+    select: { id: true, produit: true, quantite: true, prixVente: true, nature: true },
   });
 
-  /* 404 et non 403 : on ne confirme pas l'existence d'une vente qui
-     appartient à quelqu'un d'autre. */
+  res.status(201).json({ ok: true, ligne });
+});
+
+commercialRouter.delete("/ventes/:id", async (req, res) => {
+  const moi = req.utilisateur!;
+  const vente = await prisma.vente.findUnique({
+    where: { id: req.params.id },
+    select: { id: true, vendeurId: true, commissionVerseeLe: true, referenceCommande: true },
+  });
+
+  /* 404 et non 403 : on ne confirme pas l'existence d'une vente hors de son
+     périmètre. L'encadrant peut retirer une ligne de son équipe, comme il peut
+     la corriger : refuser l'un en autorisant l'autre n'aurait pas de sens. */
   if (!vente) return res.status(404).json({ error: "Vente introuvable." });
+  if (!(await peutToucher(moi, vente.vendeurId))) {
+    return res.status(404).json({ error: "Vente introuvable." });
+  }
 
   /* Une commission déjà versée a quitté l'outil : effacer la vente ferait
-     disparaître la justification d'un paiement réel. La correction passe alors
-     par un responsable. */
+     disparaître la justification d'un paiement réel. */
   if (vente.commissionVerseeLe) {
     return res.status(409).json({
       error: "Cette vente a déjà donné lieu au versement d'une commission, elle ne peut plus être supprimée.",
     });
+  }
+
+  /* Retirer la DERNIÈRE ligne d'une commande efface la commande entière, et
+     avec elle la référence du document Zoho. C'est peut-être ce qu'on veut,
+     mais ce n'est pas « retirer une ligne » : on le dit, et le client renvoie
+     alors l'intention explicite. */
+  if (vente.referenceCommande) {
+    const restantes = await prisma.vente.count({
+      where: { referenceCommande: vente.referenceCommande },
+    });
+    if (restantes <= 1 && req.query.commandeEntiere !== "1") {
+      return res.status(409).json({
+        error:
+          "C'est la seule ligne de cette commande : la retirer supprime la commande et sa référence.",
+        code: "DERNIERE_LIGNE",
+      });
+    }
   }
 
   await prisma.vente.delete({ where: { id: vente.id } });

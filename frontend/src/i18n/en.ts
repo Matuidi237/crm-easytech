@@ -1303,6 +1303,18 @@ export const en: Record<keyof typeof fr, string> = {
   "ve.aChiffrer": "Not costed",
   "hv.nLignes": "{n} lines",
   "hv.ligneN": "Line {n}",
+  "hv.ajouterLigne": "Add a line",
+  "hv.retirerLigne": "Remove the {produit} line",
+  "hv.dateHeritee": "The order's own date.",
+  "hv.ligneAjoutee": "The line has been added to the order.",
+  "hv.ligneRetiree": "The line has been removed.",
+  "hv.commandeRetiree": "The order has been deleted.",
+  "hv.confirmerLigne":
+    "Remove the “{produit}” line from this order? Revenue and commission will be recomputed.",
+  "hv.confirmerCommande":
+    "This is the only line of order {reference}: removing it deletes the order and its reference. Continue?",
+  "hv.consequenceAjout":
+    "This line joins the order: same client, same reference, same date. It adds its amount to revenue and earns its own commission. Its purchase price is still for management to enter.",
   "hv.corriger": "Correct this line",
   "hv.corrigerLigne": "Correct the {produit} line",
   "hv.prixUnitaire": "Unit price",

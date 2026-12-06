@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { VenteCommercial } from "../api";
 import { useLangue, type CleTraduction } from "../i18n";
-import { IconCheck, IconEdit } from "./Icons";
+import { IconCheck, IconEdit, IconPlus, IconTrash } from "./Icons";
 
 /**
  * Les ventes d'un commercial, groupées par mois.
@@ -25,9 +25,15 @@ import { IconCheck, IconEdit } from "./Icons";
 export default function HistoriqueVentes({
   ventes,
   onEditer,
+  onAjouterLigne,
+  onRetirerLigne,
 }: {
   ventes: VenteCommercial[];
   onEditer: (vente: VenteCommercial) => void;
+  /** Ouvre la saisie d'une ligne de plus sur la commande de cette ligne. */
+  onAjouterLigne: (vente: VenteCommercial) => void;
+  /** « seule » dit que la commande n'a qu'une ligne : la retirer l'efface. */
+  onRetirerLigne: (vente: VenteCommercial, seule: boolean) => void;
 }) {
   const { t, nombre, montant, montantCompact, date, locale } = useLangue();
 
@@ -127,6 +133,14 @@ export default function HistoriqueVentes({
                   <span className="hv-commande-total" title={montant(cmd.total)}>
                     {montantCompact(cmd.total)}
                   </span>
+                  <button
+                    type="button"
+                    className="hv-ajouter"
+                    onClick={() => onAjouterLigne(cmd.lignes[0])}
+                  >
+                    <IconPlus size={14} />
+                    {t("hv.ajouterLigne")}
+                  </button>
                 </div>
               )}
 
@@ -204,17 +218,43 @@ export default function HistoriqueVentes({
                         <span className="sr-only">{t("hv.verrou")}</span>
                       </span>
                     ) : (
-                      /* Visible au survol seulement, comme la rangée d'actions
-                         d'une liste de tâches : une colonne de boutons tirerait
-                         l'œil plus que les chiffres qu'elle accompagne. */
-                      <button
-                        type="button"
-                        className="hv-editer"
-                        onClick={() => onEditer(v)}
-                        aria-label={t("hv.corrigerLigne", { produit: v.produit })}
-                      >
-                        <IconEdit size={15} />
-                      </button>
+                      /* Visibles au survol seulement, comme la rangée
+                         d'actions d'une liste de tâches : une colonne de
+                         boutons tirerait l'œil plus que les chiffres qu'elle
+                         accompagne. */
+                      <>
+                        {/* Sur une commande d'une seule ligne, l'ajout est ici :
+                            elle n'a pas d'en-tête pour le porter. */}
+                        {seule && v.referenceCommande && (
+                          <button
+                            type="button"
+                            className="hv-editer"
+                            onClick={() => onAjouterLigne(v)}
+                            aria-label={t("hv.ajouterLigne")}
+                            title={t("hv.ajouterLigne")}
+                          >
+                            <IconPlus size={15} />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="hv-editer"
+                          onClick={() => onEditer(v)}
+                          aria-label={t("hv.corrigerLigne", { produit: v.produit })}
+                          title={t("hv.corriger")}
+                        >
+                          <IconEdit size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="hv-editer hv-retirer"
+                          onClick={() => onRetirerLigne(v, seule)}
+                          aria-label={t("hv.retirerLigne", { produit: v.produit })}
+                          title={t("hv.retirerLigne", { produit: v.produit })}
+                        >
+                          <IconTrash size={15} />
+                        </button>
+                      </>
                         )}
                       </span>
                     </li>

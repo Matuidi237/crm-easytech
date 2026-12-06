@@ -1832,9 +1832,44 @@ export async function modifierVente(
   return res.json();
 }
 
-export async function supprimerVente(id: string) {
-  const res = await authedFetch(`/api/commercial/ventes/${id}`, { method: "DELETE" });
-  if (!res.ok) throw new Error((await res.json()).error ?? "Erreur lors de la suppression.");
+/**
+ * Ajoute une ligne à la commande dont « id » est une ligne.
+ *
+ * Le client, le vendeur, la référence et la date viennent de la commande :
+ * ce sont les attributs du document, pas de la ligne.
+ */
+export async function ajouterLigneVente(
+  id: string,
+  ligne: { produit: string; nature: NatureVente; quantite: number; prixVente: number }
+) {
+  const res = await authedFetch(`/api/commercial/ventes/${id}/lignes`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(ligne),
+  });
+  if (!res.ok) throw new Error((await res.json()).error ?? "Erreur lors de l'ajout de la ligne.");
+  return res.json();
+}
+
+/**
+ * Retire une ligne.
+ *
+ * Le serveur refuse la dernière ligne d'une commande, parce que la retirer
+ * efface la commande et sa référence Zoho. « commandeEntiere » est l'intention
+ * explicite qu'il attend pour passer outre, demandée à l'utilisateur en termes
+ * clairs : il ne supprime pas une ligne, il supprime la commande.
+ */
+export async function supprimerVente(id: string, commandeEntiere = false) {
+  const suffixe = commandeEntiere ? "?commandeEntiere=1" : "";
+  const res = await authedFetch(`/api/commercial/ventes/${id}${suffixe}`, { method: "DELETE" });
+  if (!res.ok) {
+    const corps = await res.json();
+    const erreur = new Error(corps.error ?? "Erreur lors de la suppression.") as Error & {
+      code?: string;
+    };
+    erreur.code = corps.code;
+    throw erreur;
+  }
   return res.json();
 }
 
