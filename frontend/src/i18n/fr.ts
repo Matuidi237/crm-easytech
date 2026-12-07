@@ -60,14 +60,17 @@ export const fr = {
   "nav.deconnexion": "Se déconnecter",
 
   /* -------------------------------------------------------------- Login */
-  "login.accroche": "Toute notre base clients, au même endroit.",
-  "login.pitch":
-    "Nous centralisons nos fichiers, filtrons nos clients par pays, secteur ou commercial, et adressons nos campagnes aux bons interlocuteurs.",
+  "login.accroche": "Toute l'activité, au même endroit.",
+  "login.pitch": "Clients, ventes, cotations et objectifs. Connectez-vous pour reprendre votre travail.",
   "login.pied": "Outil interne, accès réservé aux collaborateurs.",
   "login.titre": "Connexion",
-  "login.sousTitre": "Renseignez vos identifiants pour accéder à l'ERP.",
+  "login.sousTitre": "Accédez à votre espace de travail.",
   "login.identifiant": "Identifiant",
+  "login.identifiantPlaceholder": "prenom.nom",
   "login.motDePasse": "Mot de passe",
+  "login.motDePassePlaceholder": "Votre mot de passe",
+  "login.afficher": "Afficher le mot de passe",
+  "login.masquer": "Masquer le mot de passe",
   "login.connexion": "Connexion…",
   "login.seConnecter": "Se connecter",
   "login.aide": "Vous n'avez pas de compte ? Demandez à un administrateur de vous en créer un.",

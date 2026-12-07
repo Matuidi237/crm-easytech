@@ -1241,129 +1241,203 @@ tbody tr:hover td {
    Connexion
    ========================================================================== */
 
+/* Deux moities bord a bord, sans marge autour : la photo touche les bords de
+   l'ecran, comme sur une page d'accueil de produit. La version precedente
+   flottait dans une marge grise qui la faisait ressembler a une carte parmi
+   d'autres. */
 .login-shell {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  /* Hauteur définie (et non min-height) : sans elle la rangée 1fr se dimensionne
-     sur le contenu et le visuel ne descend pas jusqu'en bas. */
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   height: 100vh;
-  padding: 18px;
-  gap: 18px;
   background: var(--page);
 }
 
-/* Visuel de marque, assombri par un dégradé pour garantir la lisibilité du texte. */
-.login-aside {
-  border-radius: var(--r-lg);
-  padding: 48px;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 28px;
+.login-visuel {
   position: relative;
   overflow: hidden;
-  background-color: #08243e;
-  /* Dégradé vertical, quasi opaque en bas où se pose le texte et plus léger en
-     haut pour laisser respirer la photo. Indispensable ici : le visuel comporte
-     un écran clair et des fenêtres lumineuses qui rendraient le blanc illisible. */
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 44px 48px;
+  background-color: #0d2a44;
+  /* Degrade pose sur la photo : le sujet se detache en haut a droite, le texte
+     se lit en bas a gauche. Sans lui, le blanc disparait sur les murs clairs
+     et l'ecran allume du fond. */
+  /* Degrade vertical plutot qu'oblique : le texte vit en bas, le sujet en
+     haut. Oblique, le voile tombait en plein sur le visage et la photo ne
+     servait plus a rien. */
   background-image: linear-gradient(
       to top,
-      rgba(7, 22, 36, 0.93) 0%,
-      rgba(7, 22, 36, 0.86) 26%,
-      rgba(7, 22, 36, 0.58) 55%,
-      rgba(7, 22, 36, 0.42) 100%
+      rgba(8, 26, 43, 0.88) 0%,
+      rgba(8, 26, 43, 0.66) 24%,
+      rgba(8, 26, 43, 0.18) 55%,
+      rgba(8, 26, 43, 0.05) 100%
     ),
-    url("/brand/login-visuel.jpg");
+    url("/brand/login-fond.webp");
   background-size: cover;
-  /* Légèrement au-dessus du centre : garde le sujet visible malgré le recadrage. */
-  background-position: 50% 35%;
+  background-position: 58% 22%;
 }
 
-.login-logo {
-  display: block;
-  width: 168px;
+.lv-logo {
+  position: relative;
+  z-index: 1;
+  width: 150px;
   height: auto;
-  margin: 0 auto 30px;
 }
 
-.lc-help {
-  margin: 18px 0 0;
-  font-size: 12.5px;
-  color: var(--ink-3);
-  text-align: center;
-}
-
-.login-aside .la-pitch {
+.lv-texte {
   position: relative;
   z-index: 1;
-  max-width: 430px;
+  max-width: 460px;
 }
 
-.login-aside .la-pitch h2 {
+/* Grand et serre, comme un titre d'affiche : c'est la seule phrase de l'ecran
+   qui parle du produit, elle peut prendre la place. */
+.lv-texte h2 {
+  margin: 0;
   color: #fff;
-  font-size: 29px;
-  line-height: 1.26;
-  letter-spacing: -0.025em;
-  text-shadow: 0 1px 14px rgba(4, 18, 32, 0.5);
+  font-size: 38px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-shadow: 0 2px 18px rgba(4, 18, 32, 0.45);
 }
 
-.login-aside .la-pitch p {
-  color: rgba(255, 255, 255, 0.92);
-  font-size: 14.5px;
-  line-height: 1.65;
-  margin: 16px 0 0;
-  text-shadow: 0 1px 12px rgba(4, 18, 32, 0.6);
-}
-
-.login-aside .la-foot {
-  position: relative;
-  z-index: 1;
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 12px;
-  text-shadow: 0 1px 10px rgba(4, 18, 32, 0.6);
+.lv-texte p {
+  margin: 18px 0 0;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 15px;
+  line-height: 1.6;
+  text-shadow: 0 1px 12px rgba(4, 18, 32, 0.55);
 }
 
 .login-main {
   position: relative;
   display: grid;
   place-items: center;
-  padding: 20px;
-  overflow-y: auto; /* écrans courts : le formulaire reste atteignable */
+  padding: 24px;
+  overflow-y: auto; /* ecrans courts : le formulaire reste atteignable */
 }
 
-/* Posée dans le coin, la bascule ne déplace pas le formulaire, qui reste
-   centré comme sur une page de connexion ordinaire. */
+/* Posee dans le coin, la bascule ne deplace pas le formulaire, qui reste
+   centre comme sur une page de connexion ordinaire. */
 .login-lang {
   position: absolute;
-  top: 20px;
-  right: 20px;
+  top: 22px;
+  right: 24px;
   z-index: 2;
 }
 
-.login-card {
+/* Une vraie carte, et non un formulaire nu : elle donne au bloc un bord, donc
+   un debut et une fin, la ou le texte flottait au milieu du blanc. */
+.login-carte {
   width: 100%;
-  max-width: 366px;
+  max-width: 392px;
+  padding: 36px 34px 30px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: 0 18px 46px rgba(16, 24, 40, 0.07);
 }
 
-.login-card h1 {
-  font-size: 24px;
+.login-carte h1 {
+  font-size: 25px;
   font-weight: 700;
   letter-spacing: -0.025em;
   text-align: center;
 }
 
-.login-card .lc-sub {
+.login-carte .lc-sub {
   color: var(--ink-2);
   font-size: 13.5px;
-  margin: 6px 0 26px;
+  margin: 7px 0 28px;
   text-align: center;
 }
 
-.login-card .btn {
+/* L'icone dans le champ, et non a cote : elle nomme la ligne sans ajouter de
+   colonne, et le champ garde toute la largeur de la carte. */
+.lc-champ {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink-3);
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.lc-champ:focus-within {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-100);
+}
+
+.lc-champ input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: none;
+  padding: 0;
+  font-family: var(--font);
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.lc-oeil {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.lc-oeil:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.login-carte .btn {
   width: 100%;
-  height: 42px;
-  margin-top: 4px;
+  height: 46px;
+  margin-top: 8px;
+  font-size: 14.5px;
+}
+
+.lc-help {
+  margin: 20px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+/* Sous cette largeur la photo ne sert plus a rien : elle prendrait la moitie
+   d'un ecran ou le formulaire a deja du mal a tenir. */
+@media (max-width: 900px) {
+  .login-shell {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .login-visuel {
+    display: none;
+  }
+
+  .login-carte {
+    border: 0;
+    box-shadow: none;
+    padding: 24px 4px;
+  }
 }
 
 /* ==========================================================================
