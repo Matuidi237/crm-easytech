@@ -103,7 +103,17 @@ export default function PlanningPage() {
         </div>
       </div>
 
+      {/* L'agenda d'abord : c'est celui qui s'ouvre. Une carte fermée en tête
+          de page fait lire un refus avant de montrer ce qui marche. */}
       <div className="equipes-grille">
+        <Encart
+          vers="/planning/agenda"
+          titre={t("pl.agendaTitre")}
+          libelle={t("pl.agendaLibelle")}
+          portee={t("pl.agendaPortee")}
+          icone={<IconCalendar size={22} />}
+          classeIcone="equipe-icone-projet"
+        />
         <Encart
           vers="/planning/feuilles-de-temps"
           titre={t("pl.feuillesTitre")}
@@ -112,14 +122,6 @@ export default function PlanningPage() {
           icone={<IconTag size={22} />}
           classeIcone="equipe-icone-vente"
           bientot
-        />
-        <Encart
-          vers="/planning/agenda"
-          titre={t("pl.agendaTitre")}
-          libelle={t("pl.agendaLibelle")}
-          portee={t("pl.agendaPortee")}
-          icone={<IconCalendar size={22} />}
-          classeIcone="equipe-icone-projet"
         />
       </div>
     </>
