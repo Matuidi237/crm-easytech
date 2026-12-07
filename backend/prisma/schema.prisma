@@ -93,9 +93,14 @@ model Utilisateur {
 
   /// Pays de rattachement du commercial, son territoire.
   ///
-  /// Distinct du pays de ses clients : un commercial basé au Cameroun peut
-  /// vendre au Kenya. C'est bien son affectation qui est filtrée dans la vue
-  /// Équipe commerciale, pas la provenance de ses ventes.
+  /// Et celui de ses clients depuis décembre 2026 : un commercial vend dans
+  /// son pays. La route de création de client impose ce pays à toute fiche
+  /// qu'il enregistre, et une migration a rapatrié les fiches antérieures.
+  ///
+  /// Les deux étaient indépendants auparavant, un commercial basé au Cameroun
+  /// pouvant vendre au Kenya. Les fiches sans propriétaire, issues de l'import,
+  /// gardent le pays de leur fichier d'origine : elles n'appartiennent à
+  /// personne, il n'y a donc pas de territoire à leur imposer.
   pays String?
 
   /// Taux de commission NÉGOCIÉ pour ce compte, en pourcentage (12.5 = 12,5 %).
