@@ -8,9 +8,9 @@ import { IconAlert, IconEye, IconEyeOff, IconKey, IconUserCircle } from "../comp
 /**
  * Connexion.
  *
- * Deux moitiés : la photo porte l'identité, la carte porte le travail. Le
- * logo est posé sur la photo et non dans la carte, qui n'a plus alors qu'une
- * seule chose à dire.
+ * La photo occupe tout l'écran, la carte se pose dessus à gauche. Elle porte
+ * le logo : c'est le premier écran de l'outil, et la marque doit être sur ce
+ * qu'on regarde, pas reléguée dans un coin du décor.
  *
  * Pas de création de compte ni de connexion par un tiers : c'est un outil
  * interne, les comptes sont ouverts par un administrateur. Proposer
@@ -42,22 +42,16 @@ export default function LoginPage() {
 
   return (
     <div className="login-shell">
-      <aside className="login-visuel">
-        <img src="/brand/easytech-logo-blanc.png" alt="EasyTech Group" className="lv-logo" />
-        <div className="lv-texte">
-          <h2>{t("login.accroche")}</h2>
-          <p>{t("login.pitch")}</p>
-        </div>
-      </aside>
+      {/* La langue se choisit avant même de se connecter : c'est le premier
+          écran, et rien n'oblige à passer par le français pour y accéder. */}
+      <div className="login-lang">
+        <SelecteurLangue />
+      </div>
 
       <main className="login-main">
-        {/* La langue se choisit avant même de se connecter : c'est le premier
-            écran, et rien n'oblige à passer par le français pour y accéder. */}
-        <div className="login-lang">
-          <SelecteurLangue />
-        </div>
-
         <form className="login-carte" onSubmit={handleSubmit}>
+          <img src="/brand/easytech-logo.png" alt="EasyTech Group" className="login-logo" />
+
           <h1>{t("login.titre")}</h1>
           <p className="lc-sub">{t("login.sousTitre")}</p>
 
@@ -96,7 +90,7 @@ export default function LoginPage() {
                 value={motDePasse}
                 onChange={(e) => setMotDePasse(e.target.value)}
               />
-              {/* Afficher le mot de passe evite la troisième tentative ratée
+              {/* Afficher le mot de passe évite la troisième tentative ratée
                   sur un clavier dont on ne voit pas ce qu'il envoie. */}
               <button
                 type="button"
@@ -117,6 +111,13 @@ export default function LoginPage() {
           <p className="lc-help">{t("login.aide")}</p>
         </form>
       </main>
+
+      {/* L'accroche du côté opposé à la carte, en bas : elle habite l'espace
+          laissé libre sans passer sur le sujet de la photo. */}
+      <div className="login-accroche">
+        <h2>{t("login.accroche")}</h2>
+        <p>{t("login.pitch")}</p>
+      </div>
     </div>
   );
 }

@@ -1241,103 +1241,76 @@ tbody tr:hover td {
    Connexion
    ========================================================================== */
 
-/* Deux moities bord a bord, sans marge autour : la photo touche les bords de
-   l'ecran, comme sur une page d'accueil de produit. La version precedente
-   flottait dans une marge grise qui la faisait ressembler a une carte parmi
-   d'autres. */
+/* La photo occupe tout l'ecran et porte l'ensemble : carte, accroche et
+   bascule de langue se posent dessus. Decoupee en deux moities, elle perdait
+   son sujet au raccord et ressemblait a une illustration de catalogue. */
 .login-shell {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  height: 100vh;
-  background: var(--page);
-}
-
-.login-visuel {
   position: relative;
-  overflow: hidden;
+  min-height: 100vh;
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 44px 48px;
-  background-color: #0d2a44;
-  /* Degrade pose sur la photo : le sujet se detache en haut a droite, le texte
-     se lit en bas a gauche. Sans lui, le blanc disparait sur les murs clairs
-     et l'ecran allume du fond. */
-  /* Degrade vertical plutot qu'oblique : le texte vit en bas, le sujet en
-     haut. Oblique, le voile tombait en plein sur le visage et la photo ne
-     servait plus a rien. */
-  background-image: linear-gradient(
-      to top,
-      rgba(8, 26, 43, 0.88) 0%,
-      rgba(8, 26, 43, 0.66) 24%,
-      rgba(8, 26, 43, 0.18) 55%,
-      rgba(8, 26, 43, 0.05) 100%
-    ),
-    url("/brand/login-fond.webp");
+  align-items: center;
+  padding: 48px;
+  background-color: #0b2135;
+  background-image: url("/brand/login-fond.webp");
   background-size: cover;
-  background-position: 58% 22%;
+  /* Le sujet est au centre droit de la photo : ce cadrage le garde visible a
+     cote de la carte, qui occupe la gauche. */
+  background-position: 62% 24%;
+  background-repeat: no-repeat;
 }
 
-.lv-logo {
-  position: relative;
-  z-index: 1;
-  width: 150px;
-  height: auto;
+/* Le voile, en couche separee du fond : il doit pouvoir etre dense a gauche,
+   ou la carte se detache, et moyen a droite, ou le texte blanc se lit, sans
+   que le sujet disparaisse au milieu. */
+.login-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      100deg,
+      rgba(6, 20, 34, 0.9) 0%,
+      rgba(6, 20, 34, 0.72) 30%,
+      rgba(6, 20, 34, 0.3) 52%,
+      rgba(6, 20, 34, 0.26) 100%
+    ),
+    /* Renfort du bas : l'accroche s'y pose, et le bas de la photo porte le
+       bureau et un bras clairs sur lesquels du blanc se perdrait. */
+    linear-gradient(to top, rgba(6, 20, 34, 0.9) 0%, rgba(6, 20, 34, 0.55) 22%, rgba(6, 20, 34, 0) 48%);
 }
 
-.lv-texte {
-  position: relative;
-  z-index: 1;
-  max-width: 460px;
-}
-
-/* Grand et serre, comme un titre d'affiche : c'est la seule phrase de l'ecran
-   qui parle du produit, elle peut prendre la place. */
-.lv-texte h2 {
-  margin: 0;
-  color: #fff;
-  font-size: 38px;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  text-shadow: 0 2px 18px rgba(4, 18, 32, 0.45);
-}
-
-.lv-texte p {
-  margin: 18px 0 0;
-  color: rgba(255, 255, 255, 0.88);
-  font-size: 15px;
-  line-height: 1.6;
-  text-shadow: 0 1px 12px rgba(4, 18, 32, 0.55);
+.login-lang {
+  position: absolute;
+  top: 26px;
+  right: 30px;
+  z-index: 2;
 }
 
 .login-main {
   position: relative;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  overflow-y: auto; /* ecrans courts : le formulaire reste atteignable */
+  z-index: 1;
+  width: 100%;
+  max-width: 440px;
+  /* Decale du bord, pas colle : une carte qui touche le bord de l'ecran se
+     lit comme un panneau lateral et non comme un objet pose. */
+  margin-left: clamp(0px, 4vw, 72px);
 }
 
-/* Posee dans le coin, la bascule ne deplace pas le formulaire, qui reste
-   centre comme sur une page de connexion ordinaire. */
-.login-lang {
-  position: absolute;
-  top: 22px;
-  right: 24px;
-  z-index: 2;
-}
-
-/* Une vraie carte, et non un formulaire nu : elle donne au bloc un bord, donc
-   un debut et une fin, la ou le texte flottait au milieu du blanc. */
 .login-carte {
   width: 100%;
-  max-width: 392px;
-  padding: 36px 34px 30px;
+  padding: 38px 36px 30px;
   background: var(--surface);
-  border: 1px solid var(--border);
   border-radius: 20px;
-  box-shadow: 0 18px 46px rgba(16, 24, 40, 0.07);
+  /* Ombre portee marquee : c'est elle qui decolle la carte de la photo, la ou
+     une bordure fine se perdrait sur un fond sombre. */
+  box-shadow: 0 28px 70px rgba(4, 14, 26, 0.42);
+}
+
+.login-logo {
+  display: block;
+  width: 164px;
+  height: auto;
+  margin: 0 auto 26px;
 }
 
 .login-carte h1 {
@@ -1350,7 +1323,7 @@ tbody tr:hover td {
 .login-carte .lc-sub {
   color: var(--ink-2);
   font-size: 13.5px;
-  margin: 7px 0 28px;
+  margin: 7px 0 26px;
   text-align: center;
 }
 
@@ -1420,23 +1393,54 @@ tbody tr:hover td {
   text-align: center;
 }
 
-/* Sous cette largeur la photo ne sert plus a rien : elle prendrait la moitie
-   d'un ecran ou le formulaire a deja du mal a tenir. */
-@media (max-width: 900px) {
+/* L'accroche en bas a droite, du cote oppose a la carte. Posee en absolu : au
+   fil du flux elle aurait pousse la carte hors du centre. */
+.login-accroche {
+  position: absolute;
+  z-index: 1;
+  right: 56px;
+  bottom: 52px;
+  max-width: 430px;
+  text-align: right;
+}
+
+.login-accroche h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 34px;
+  line-height: 1.16;
+  letter-spacing: -0.03em;
+  text-shadow: 0 2px 20px rgba(3, 12, 22, 0.6);
+}
+
+.login-accroche p {
+  margin: 14px 0 0;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 14.5px;
+  line-height: 1.6;
+  text-shadow: 0 1px 14px rgba(3, 12, 22, 0.7);
+}
+
+/* Sous cette largeur, carte et accroche se marcheraient dessus : l'accroche
+   disparait, la carte prend le centre. La photo reste, elle ne gene pas. */
+@media (max-width: 1040px) {
   .login-shell {
-    grid-template-columns: minmax(0, 1fr);
-    height: auto;
-    min-height: 100vh;
+    justify-content: center;
+    padding: 32px 20px;
   }
 
-  .login-visuel {
+  .login-main {
+    margin-left: 0;
+  }
+
+  .login-accroche {
     display: none;
   }
+}
 
+@media (max-width: 480px) {
   .login-carte {
-    border: 0;
-    box-shadow: none;
-    padding: 24px 4px;
+    padding: 28px 22px 24px;
   }
 }
 
