@@ -12,6 +12,8 @@ export const fr = {
   "commun.chargementDonnees": "Chargement des données…",
   "commun.aVenirTitre": "Cette page arrive",
   "commun.aVenirTexte": "L'onglet est en place, son contenu se construit. Il apparaît dès maintenant dans le menu pour que le parcours reste stable d'une livraison à l'autre.",
+  "commun.bientot": "Bientôt disponible",
+  "commun.bientotNote": "Cette fonction arrive dans une prochaine version.",
   "commun.annuler": "Annuler",
   "commun.enregistrer": "Enregistrer",
   "commun.enregistrement": "Enregistrement…",

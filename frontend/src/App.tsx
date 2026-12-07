@@ -264,19 +264,11 @@ export default function App() {
             />
             <Route
               path="/planning"
-              element={
-                <RoutePortefeuille>
-                  <PlanningPage />
-                </RoutePortefeuille>
-              }
+              element={<PlanningPage />}
             />
             <Route
               path="/planning/agenda"
-              element={
-                <RoutePortefeuille>
-                  <CalendrierPage />
-                </RoutePortefeuille>
-              }
+              element={<CalendrierPage />}
             />
             <Route
               path="/planning/feuilles-de-temps"

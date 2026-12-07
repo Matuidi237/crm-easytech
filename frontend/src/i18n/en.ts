@@ -12,6 +12,8 @@ export const en: Record<keyof typeof fr, string> = {
   "commun.chargementDonnees": "Loading data…",
   "commun.aVenirTitre": "This page is on its way",
   "commun.aVenirTexte": "The tab is in place, its content is being built. It shows in the menu already so the navigation stays stable from one delivery to the next.",
+  "commun.bientot": "Coming soon",
+  "commun.bientotNote": "This feature is coming in a future version.",
   "commun.annuler": "Cancel",
   "commun.enregistrer": "Save",
   "commun.enregistrement": "Saving…",

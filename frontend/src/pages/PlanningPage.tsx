@@ -40,6 +40,7 @@ export default function PlanningPage() {
     portee,
     icone,
     classeIcone,
+    bientot,
   }: {
     vers: string;
     titre: string;
@@ -47,22 +48,34 @@ export default function PlanningPage() {
     portee: string;
     icone: React.ReactNode;
     classeIcone: string;
+    /** La fonction existe mais n'est pas ouverte : la carte le dit et ne
+        s'ouvre pas, plutôt que de mener à un écran qu'on devra expliquer. */
+    bientot?: boolean;
   }) {
     return (
-      <button type="button" className="equipe-carte" onClick={() => navigate(vers)} aria-label={titre}>
+      <button
+        type="button"
+        className={`equipe-carte${bientot ? " carte-bientot" : ""}`}
+        onClick={() => !bientot && navigate(vers)}
+        aria-label={titre}
+        aria-disabled={bientot}
+      >
         <div className="equipe-haut">
           <div className={`equipe-icone ${classeIcone}`}>{icone}</div>
+          {bientot && <span className="pill pill-neutral">{t("commun.bientot")}</span>}
         </div>
         <div className="equipe-corps">
           <div className="equipe-titre">{titre}</div>
           <p className="equipe-libelle">{libelle}</p>
         </div>
         <div className="equipe-pied">
-          <span className="equipe-portee">{portee}</span>
-          <span className="equipe-lien">
-            {t("ag.ouvrir")}
-            <IconArrowRight size={15} />
-          </span>
+          <span className="equipe-portee">{bientot ? t("commun.bientotNote") : portee}</span>
+          {!bientot && (
+            <span className="equipe-lien">
+              {t("ag.ouvrir")}
+              <IconArrowRight size={15} />
+            </span>
+          )}
         </div>
       </button>
     );
@@ -98,6 +111,7 @@ export default function PlanningPage() {
           portee={portee}
           icone={<IconTag size={22} />}
           classeIcone="equipe-icone-vente"
+          bientot
         />
         <Encart
           vers="/planning/agenda"

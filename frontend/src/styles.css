@@ -11498,3 +11498,27 @@ button.encart:hover .encart-invite {
     max-width: 420px;
   }
 }
+
+/* Une carte annoncée mais pas ouverte : elle reste lisible et cesse d'inviter
+   au clic. Grisée entièrement, elle se lirait comme une panne. */
+.equipe-carte.carte-bientot {
+  cursor: default;
+  background: var(--surface-2);
+}
+
+.equipe-carte.carte-bientot:hover {
+  border-color: var(--border);
+  box-shadow: none;
+  transform: none;
+}
+
+.equipe-carte.carte-bientot .equipe-icone {
+  opacity: 0.55;
+}
+
+.equipe-carte.carte-bientot .equipe-haut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

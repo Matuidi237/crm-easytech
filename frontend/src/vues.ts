@@ -142,7 +142,17 @@ const MENU_RESTREINT = true;
    ventes, aucune donnée n'entre dans le système. Les trois autres se lisent,
    celui-ci alimente, et un outil de gestion qu'on ne peut qu'ouvrir en
    lecture ne sert à rien le temps que la saisie arrive. */
-const ONGLETS_OUVERTS = ["/", "/clients", "/cotations", "/ventes"];
+const ONGLETS_OUVERTS = ["/", "/clients", "/cotations", "/ventes", "/planning"];
+
+/**
+ * Le calendrier, ouvert à tous les rôles.
+ *
+ * Il ne dépend d'aucun périmètre : chacun y pose ses rendez-vous et ses
+ * déplacements, le chef de projet comme le commercial. Il était réservé au
+ * parcours commercial, sans autre raison que l'ordre dans lequel les écrans
+ * ont été construits.
+ */
+const CALENDRIER: EntreeNav = { to: "/planning", cle: "nav.calendrier", icone: "calendar" };
 
 export function navDe(role: Role | undefined): EntreeNav[] {
   const complete = navComplete(role);
@@ -155,11 +165,20 @@ export function navDe(role: Role | undefined): EntreeNav[] {
 }
 
 function navComplete(role: Role | undefined): EntreeNav[] {
-  if (role === "DG") return NAV_DG;
-  if (role === "RESPONSABLE_COMMERCIAL") return NAV_RESPONSABLE;
-  if (role === "COMMERCIAL") return NAV_COMMERCIAL;
-  if (role === "RH") return NAV_RH;
-  return NAV_STANDARD;
+  const base =
+    role === "DG"
+      ? NAV_DG
+      : role === "RESPONSABLE_COMMERCIAL"
+        ? NAV_RESPONSABLE
+        : role === "COMMERCIAL"
+          ? NAV_COMMERCIAL
+          : role === "RH"
+            ? NAV_RH
+            : NAV_STANDARD;
+  /* Ajouté à la fin de chaque vue plutôt que recopié dans les cinq listes :
+     une entrée commune oubliée dans l'une d'elles est invisible jusqu'à ce
+     que quelqu'un s'en plaigne. */
+  return base.some((e) => e.to === CALENDRIER.to) ? base : [...base, CALENDRIER];
 }
 
 /**
