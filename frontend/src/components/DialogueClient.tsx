@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Client, ErreurDoublon, Facets, createClient, updateClient } from "../api";
 import { useLangue } from "../i18n";
+import { useAuth } from "../AuthContext";
 import ListeDeroulante from "./ListeDeroulante";
 import { IconAlert, IconChevronDown, IconClose } from "./Icons";
 
@@ -45,7 +46,17 @@ export default function DialogueClient({
   onEnregistre: (client: Client, creation: boolean) => void;
 }) {
   const { t } = useLangue();
+  const { peut, utilisateur } = useAuth();
   const modification = !!client;
+
+  /* Un commercial vend dans son pays : il ne le choisit donc pas, il le lit.
+     Le serveur l'impose de toute façon à l'enregistrement ; le verrou ici
+     évite seulement qu'il saisisse autre chose et croie l'avoir obtenu.
+     En modification, le champ reste tel qu'il est : une fiche ancienne peut
+     porter un autre pays, et le réécrire en silence à la première retouche
+     déplacerait un client d'un marché à l'autre. */
+  const paysImpose =
+    !modification && !peut("clients.voirTous") && utilisateur?.pays ? utilisateur.pays : null;
 
   const [form, setForm] = useState(() =>
     client
@@ -61,7 +72,9 @@ export default function DialogueClient({
           adressePhysique: client.adressePhysique ?? "",
           notes: client.notes ?? "",
         }
-      : VIDE
+      : /* Le pays du commercial est posé d'entrée : il n'a pas à le saisir,
+           et un champ vide puis verrouillé se lirait comme une panne. */
+        { ...VIDE, pays: paysImpose ?? "" }
   );
   /* Déplié d'emblée en modification : replier des champs déjà renseignés les
      cacherait à qui vient précisément les corriger. */
@@ -165,14 +178,21 @@ export default function DialogueClient({
           <div className="form-grid form-grid-trois">
             <div className="field">
               <label htmlFor="nc-pays">{t("clients.filtrePays")}</label>
-              <ListeDeroulante
-                id="nc-pays"
-                valeur={form.pays}
-                options={facets.pays}
-                onChange={(v) => champ("pays", v)}
-                placeholder={t("clients.paysPlaceholder")}
-                libre
-              />
+              {paysImpose ? (
+                <>
+                  <input id="nc-pays" value={paysImpose} readOnly disabled />
+                  <div className="field-hint">{t("clients.paysImpose")}</div>
+                </>
+              ) : (
+                <ListeDeroulante
+                  id="nc-pays"
+                  valeur={form.pays}
+                  options={facets.pays}
+                  onChange={(v) => champ("pays", v)}
+                  placeholder={t("clients.paysPlaceholder")}
+                  libre
+                />
+              )}
             </div>
             <div className="field">
               <label htmlFor="nc-ville">{t("clients.filtreVille")}</label>

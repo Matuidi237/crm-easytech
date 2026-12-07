@@ -39,7 +39,16 @@ authRouter.post("/login", async (req, res) => {
   // pas autorisé sans avoir à redéfinir la matrice de son côté.
   res.json({
     token: signToken(session),
-    utilisateur: { ...session, permissions: permissionsDe(utilisateur.role) },
+    utilisateur: {
+      ...session,
+      /* Son territoire. Il accompagne la session parce que l'interface en a
+         besoin dès la première fiche client qu'il crée : un commercial vend
+         dans son pays, et le lui faire choisir dans une liste ouvrait la
+         porte à une erreur de saisie que personne ne verrait passer.
+         Hors du jeton, qui ne porte que ce qui sert à l'autorisation. */
+      pays: utilisateur.pays,
+      permissions: permissionsDe(utilisateur.role),
+    },
   });
 });
 

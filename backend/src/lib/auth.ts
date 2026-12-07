@@ -29,6 +29,9 @@ export const SELECT_UTILISATEUR = {
   email: true,
   fonction: true,
   role: true,
+  /* Son territoire. Sert à l'écran de profil, et surtout à imposer le pays
+     des clients qu'un commercial crée. */
+  pays: true,
   actif: true,
   dernierAcces: true,
   createdAt: true,

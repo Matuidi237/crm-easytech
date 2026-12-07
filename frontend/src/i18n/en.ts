@@ -1203,6 +1203,7 @@ export const en: Record<keyof typeof fr, string> = {
   "clients.modifierClient": "Edit the record",
   "clients.ficheModifiee": "The record for {nom} has been updated.",
   "clients.nomAide": "The only required field: everything else fills in as you go",
+  "clients.paysImpose": "Your territory. A salesperson sells in their own country.",
   "clients.paysPlaceholder": "Cameroon",
   "clients.villePlaceholder": "Douala",
   "clients.secteurPlaceholder": "Banking, telecoms…",

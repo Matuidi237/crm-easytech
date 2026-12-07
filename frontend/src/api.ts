@@ -49,6 +49,9 @@ export type SessionUtilisateur = {
   identifiant: string;
   nomComplet: string;
   role: Role;
+  /** Son territoire. Null quand le compte n'y est pas rattaché, ce qui est le
+      cas des comptes d'administration. */
+  pays?: string | null;
   /** Fournies par le serveur : l interface ne redéfinit jamais les droits. */
   permissions: Permission[];
 };
@@ -147,11 +150,15 @@ export async function synchroniserSession() {
   const session = getSessionUtilisateur();
   if (!session) return null;
   const profil = await fetchMoi();
+  /* Recopié champ par champ, et il faut y penser à chaque ajout : un champ
+     oublié ici disparaît de la session une seconde après la connexion, quand
+     cette synchronisation s'exécute. C'est arrivé au pays. */
   const aJour: SessionUtilisateur = {
     id: profil.id,
     identifiant: profil.identifiant,
     nomComplet: profil.nomComplet,
     role: profil.role,
+    pays: profil.pays ?? session.pays ?? null,
     permissions: profil.permissions ?? session.permissions,
   };
   setSessionUtilisateur(aJour);
@@ -172,6 +179,9 @@ export async function updateMoi(data: { nomComplet: string; email: string; fonct
     identifiant: utilisateur.identifiant,
     nomComplet: utilisateur.nomComplet,
     role: utilisateur.role,
+    /* Le territoire ne se modifie pas depuis le profil, mais il doit survivre
+       à l'enregistrement : reconstruire la session sans lui l'effacerait. */
+    pays: utilisateur.pays ?? null,
     // Le rôle n'a pas changé : on conserve les droits déjà en session.
     permissions: getSessionUtilisateur()?.permissions ?? [],
   });

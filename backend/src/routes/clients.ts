@@ -2,7 +2,7 @@ import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { Prisma, type RoleUtilisateur } from "@prisma/client";
 import { requirePermission } from "../lib/auth.js";
-import { masquerCoordonnees, perimetreClients } from "../lib/permissions.js";
+import { masquerCoordonnees, perimetreClients, peut } from "../lib/permissions.js";
 
 export const clientsRouter = Router();
 
@@ -286,6 +286,21 @@ clientsRouter.post("/", requirePermission("clients.creer"), async (req, res) => 
     // Vide vaut absent : une chaîne blanche dans « pays » créerait une
     // catégorie fantôme dans les ventilations du directeur.
     donnees[champ] = typeof valeur === "string" && valeur.trim() ? valeur.trim() : null;
+  }
+
+  /* Un commercial vend dans son pays : la fiche qu'il crée y est rattachée,
+     quoi qu'il ait envoyé. Le champ est verrouillé à l'écran, mais l'écran ne
+     protège rien ; c'est ici que la règle tient.
+     Ceux qui voient toute la base choisissent librement : la direction saisit
+     pour n'importe quel territoire. Et un compte dont le pays n'est pas
+     renseigné garde ce qu'il a saisi, plutôt que de produire des fiches sans
+     pays du tout. */
+  if (!peut(req.utilisateur!.role, "clients.voirTous")) {
+    const moi = await prisma.utilisateur.findUnique({
+      where: { id: req.utilisateur!.id },
+      select: { pays: true },
+    });
+    if (moi?.pays) donnees.pays = moi.pays;
   }
 
   /* Doublon cherché dans TOUTE la base, pas seulement dans le périmètre du

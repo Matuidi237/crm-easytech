@@ -1205,6 +1205,7 @@ export const fr = {
   "clients.modifierClient": "Modifier la fiche",
   "clients.ficheModifiee": "La fiche de {nom} a été mise à jour.",
   "clients.nomAide": "Le seul champ obligatoire : tout le reste se complète au fil des échanges",
+  "clients.paysImpose": "Votre territoire. Un commercial vend dans son pays.",
   "clients.paysPlaceholder": "Cameroun",
   "clients.villePlaceholder": "Douala",
   "clients.secteurPlaceholder": "Banque, télécoms…",

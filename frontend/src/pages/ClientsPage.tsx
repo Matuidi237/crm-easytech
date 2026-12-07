@@ -359,14 +359,20 @@ export default function ClientsPage() {
             />
           </div>
 
-          <ListeDeroulante
-            id="filtre-pays"
-            valeur={filters.pays ?? ""}
-            options={facets.pays}
-            onChange={(v) => updateFilter("pays", v)}
-            placeholder={t("clients.filtrePays")}
-            videLibelle={t("clients.filtrePays")}
-          />
+          {/* Pays et commercial ne sont proposés qu'à qui voit toute la base.
+              Un commercial ne voit que son portefeuille : un seul pays, le
+              sien, et un seul nom, le sien. Deux listes déroulantes à une
+              entrée qui ne retirent jamais une ligne de la liste. */}
+          {!perimetreRestreint && (
+            <ListeDeroulante
+              id="filtre-pays"
+              valeur={filters.pays ?? ""}
+              options={facets.pays}
+              onChange={(v) => updateFilter("pays", v)}
+              placeholder={t("clients.filtrePays")}
+              videLibelle={t("clients.filtrePays")}
+            />
+          )}
 
           <ListeDeroulante
             id="filtre-secteurActivite"
@@ -378,22 +384,27 @@ export default function ClientsPage() {
             recherche
           />
 
-          {facets.commerciaux.length > 0 && (
-          <ListeDeroulante
-            id="filtre-commercialEnCharge"
-            valeur={filters.commercialEnCharge ?? ""}
-            options={facets.commerciaux}
-            onChange={(v) => updateFilter("commercialEnCharge", v)}
-            placeholder={t("clients.filtreCommercial")}
-            videLibelle={t("clients.filtreCommercial")}
-            recherche
-          />
+          {!perimetreRestreint && facets.commerciaux.length > 0 && (
+            <ListeDeroulante
+              id="filtre-commercialEnCharge"
+              valeur={filters.commercialEnCharge ?? ""}
+              options={facets.commerciaux}
+              onChange={(v) => updateFilter("commercialEnCharge", v)}
+              placeholder={t("clients.filtreCommercial")}
+              videLibelle={t("clients.filtreCommercial")}
+              recherche
+            />
           )}
 
-          <button className={`btn-filters${avances ? " on" : ""}`} onClick={() => setAvances((a) => !a)}>
-            <IconFilter />
-            {t("clients.plusDeFiltres")}
-          </button>
+          {/* Les filtres avancés portent la ville et des bornes de chiffre
+              d'affaires : utiles sur plusieurs milliers de fiches, superflus
+              sur un portefeuille qu'on parcourt du regard. */}
+          {!perimetreRestreint && (
+            <button className={`btn-filters${avances ? " on" : ""}`} onClick={() => setAvances((a) => !a)}>
+              <IconFilter />
+              {t("clients.plusDeFiltres")}
+            </button>
+          )}
 
           {filtresActifs > 0 && (
             <button className="link-action" onClick={resetFilters}>
@@ -435,7 +446,7 @@ export default function ClientsPage() {
           </div>
         )}
 
-        {avances && (
+        {avances && !perimetreRestreint && (
           <div className="filters-advanced">
             {facets.villes.length > 0 && (
           <ListeDeroulante
