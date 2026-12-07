@@ -60,17 +60,14 @@ export const en: Record<keyof typeof fr, string> = {
   "nav.deconnexion": "Sign out",
 
   /* -------------------------------------------------------------- Login */
-  "login.accroche": "Your whole business, in one place.",
-  "login.pitch": "Clients, sales, quotations and targets. Sign in to pick up where you left off.",
+  "login.accroche": "Our entire client base, in one place.",
+  "login.pitch":
+    "We bring our files together, filter our clients by country, sector or account manager, and send our campaigns to the right people.",
   "login.pied": "Internal tool, staff access only.",
   "login.titre": "Sign in",
-  "login.sousTitre": "Access your workspace.",
+  "login.sousTitre": "Enter your credentials to access the ERP.",
   "login.identifiant": "Username",
-  "login.identifiantPlaceholder": "firstname.lastname",
   "login.motDePasse": "Password",
-  "login.motDePassePlaceholder": "Your password",
-  "login.afficher": "Show password",
-  "login.masquer": "Hide password",
   "login.connexion": "Signing in…",
   "login.seConnecter": "Sign in",
   "login.aide": "No account yet? Ask an administrator to create one for you.",
