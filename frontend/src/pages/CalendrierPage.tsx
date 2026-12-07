@@ -18,6 +18,8 @@ import { useLangue, type CleTraduction } from "../i18n";
 import ChampClient from "../components/ChampClient";
 import ListeDeroulante from "../components/ListeDeroulante";
 import { teinteActivite } from "../lib/activites";
+import { useAuth } from "../AuthContext";
+import { portePortefeuille } from "../vues";
 import {
   IconAlert,
   IconArrowRight,
@@ -136,6 +138,11 @@ const VIDE = {
  */
 export default function CalendrierPage() {
   const { t, nombre, montantCompact, locale } = useLangue();
+  const { utilisateur } = useAuth();
+  /* Le chef de projet ne vend rien : un objectif de chiffre d'affaires en tete
+     de son agenda lui demanderait des comptes sur une mesure qui ne le
+     concerne pas. Meme critere que partout ailleurs, teste sur le role. */
+  const suitDesObjectifs = portePortefeuille(utilisateur?.role);
   const [vue, setVue] = useState<Vue>("SEMAINE");
   const [ancre, setAncre] = useState(() => new Date());
   const [jourActif, setJourActif] = useState(() => cleJour(new Date()));
@@ -343,62 +350,45 @@ export default function CalendrierPage() {
           <h1>{t("pl.agendaTitre")}</h1>
           <div className="page-sub">{t("cal.sousTitre")}</div>
         </div>
-        <div className="head-actions">
-          <Link to="/planning/objectifs" className="btn btn-ghost">
-            {t("ag.objectifsTitre")}
-            <IconArrowRight size={14} />
-          </Link>
-        </div>
+        {suitDesObjectifs && (
+          <div className="head-actions">
+            <Link to="/planning/objectifs" className="btn btn-ghost">
+              {t("ag.objectifsTitre")}
+              <IconArrowRight size={14} />
+            </Link>
+          </div>
+        )}
       </div>
 
-      {/* Les objectifs en tête de l'agenda : on ouvre un calendrier pour
-          décider de son temps, et cette décision se prend au regard de ce
-          qu'on s'est engagé à faire. */}
-      <div className="cal-objectifs">
-        {(["SEMAINE", "MOIS", "ANNEE"] as const).map((p) => {
-          const o = objectifs[p];
-          /* Celui qui pilote le suivi, pas les deux : afficher l'objectif
-             du responsable à quelqu'un qui suit le sien brouillerait la
-             lecture au lieu de l'éclairer. */
-          const pilote = o ? (o.source === "PERSONNEL" ? o.objectifPersonnel : o.objectifEncadrement) : null;
-          const cible = pilote?.cibleCaXAF ?? null;
-          const realise = o?.realise.chiffreAffaires ?? 0;
-          const pct = cible && cible > 0 ? Math.round((realise / cible) * 100) : null;
-          const ecoule = o?.partEcoulee ?? 0;
-          return (
-            <Link to="/planning/objectifs" key={p} className="cal-objectif">
-              <div className="cal-objectif-tete">
-                <span className="cal-objectif-periode">{t(`periode.${p}` as CleTraduction)}</span>
-                {pct !== null && (
-                  <span className={`pill ${pct + 5 >= ecoule ? "pill-success" : "pill-warn"}`}>
-                    {t(pct + 5 >= ecoule ? "ag.etat.en-ligne" : "ag.etat.en-retard")}
-                  </span>
+      {/* Ce qui a été demandé, en tête de l'agenda : on ouvre un calendrier
+          pour décider de son temps, et cette décision se prend au regard de
+          l'engagement pris.
+
+          Seuls les objectifs FIXÉS PAR LE RESPONSABLE sont montrés, et sans
+          progression : l'agenda rappelle la commande, il ne la juge pas. Le
+          suivi chiffré vit sur la page Objectifs, qui est faite pour cela. */}
+      {suitDesObjectifs && (
+        <div className="cal-objectifs">
+          {(["SEMAINE", "MOIS", "ANNEE"] as const).map((p) => {
+            const cible = objectifs[p]?.objectifEncadrement?.cibleCaXAF ?? null;
+            return (
+              <div key={p} className="cal-objectif cal-objectif-simple">
+                <div className="cal-objectif-tete">
+                  <span className="cal-objectif-periode">{t(`periode.${p}` as CleTraduction)}</span>
+                </div>
+                {cible === null ? (
+                  <div className="cal-objectif-absent">{t("cal.sansObjectifFixe")}</div>
+                ) : (
+                  <div className="cal-objectif-chiffre">
+                    <strong>{montantCompact(cible)}</strong>
+                    <span>{t("cal.objectifFixe")}</span>
+                  </div>
                 )}
               </div>
-              {cible === null ? (
-                <div className="cal-objectif-absent">{t("pl.sansObjectif")}</div>
-              ) : (
-                <>
-                  <div className="cal-objectif-chiffre">
-                    <strong>{montantCompact(realise)}</strong>
-                    <span>{t("ag.surCible", { cible: montantCompact(cible) })}</span>
-                  </div>
-                  <div className="cible-rail">
-                    <span className="cible-barre" style={{ width: `${Math.min(100, pct ?? 0)}%` }} />
-                    {/* Repère du temps consommé : sans lui, un taux ne dit ni
-                        bien ni mal. */}
-                    <span className="cible-repere" style={{ left: `${ecoule}%` }} />
-                  </div>
-                  <div className="cal-objectif-pied">
-                    <span>{nombre(pct ?? 0)}%</span>
-                    <span className="muted-3">{t("ag.tempsEcoule", { pct: ecoule })}</span>
-                  </div>
-                </>
-              )}
-            </Link>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       {erreur && (
         <div className="alert alert-error">

@@ -14,6 +14,8 @@ export const en: Record<keyof typeof fr, string> = {
   "commun.aVenirTexte": "The tab is in place, its content is being built. It shows in the menu already so the navigation stays stable from one delivery to the next.",
   "commun.bientot": "Coming soon",
   "commun.bientotNote": "This feature is coming in a future version.",
+  "cal.objectifFixe": "set by your manager",
+  "cal.sansObjectifFixe": "No target set",
   "commun.annuler": "Cancel",
   "commun.enregistrer": "Save",
   "commun.enregistrement": "Saving…",

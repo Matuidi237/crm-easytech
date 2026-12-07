@@ -14,6 +14,8 @@ export const fr = {
   "commun.aVenirTexte": "L'onglet est en place, son contenu se construit. Il apparaît dès maintenant dans le menu pour que le parcours reste stable d'une livraison à l'autre.",
   "commun.bientot": "Bientôt disponible",
   "commun.bientotNote": "Cette fonction arrive dans une prochaine version.",
+  "cal.objectifFixe": "fixé par votre responsable",
+  "cal.sansObjectifFixe": "Aucun objectif fixé",
   "commun.annuler": "Annuler",
   "commun.enregistrer": "Enregistrer",
   "commun.enregistrement": "Enregistrement…",
