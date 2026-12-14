@@ -119,6 +119,31 @@ inspecter() {
   done
   [ "$trouve" -eq 0 ] && echo "  aucune"
 
+  titre "Conteneurs arrêtés depuis plus de trente jours"
+  # Ils ne consomment presque rien eux-mêmes, mais ils RETIENNENT leur image et
+  # leurs volumes : tant qu'ils existent, aucun nettoyage ne peut y toucher, et
+  # c'est heureux. Encore faut-il savoir qu'ils sont là.
+  vieux=0
+  for n in $(docker ps -a --filter status=exited --format '{{.Names}}'); do
+    fin=$(docker inspect --format '{{.State.FinishedAt}}' "$n" 2>/dev/null)
+    case "$fin" in ""|0001-*) continue ;; esac
+    jours=$(( ( $(date +%s) - $(date -d "$fin" +%s 2>/dev/null || echo "$(date +%s)") ) / 86400 ))
+    if [ "$jours" -ge 30 ]; then
+      img=$(docker inspect --format '{{.Config.Image}}' "$n" 2>/dev/null)
+      taille=$(docker image inspect --format '{{.Size}}' "$img" 2>/dev/null || echo 0)
+      printf '  %-22s arrêté depuis %4s j   image %s (%s)\n' "$n" "$jours" "${img:0:28}" "$(ko "$taille")"
+      vieux=$((vieux + 1))
+    fi
+  done
+  if [ "$vieux" -eq 0 ]; then
+    echo "  aucun"
+  else
+    jaune "  $vieux conteneur(s). S'ils ne servent plus, les retirer libère leur"
+    jaune "  image ET leurs volumes. S'ils doivent repartir un jour, les laisser."
+    echo "    docker rm <nom>            retire le conteneur, garde ses volumes"
+    echo "    docker compose down -v     dans leur dossier : retire tout, volumes compris"
+  fi
+
   titre "À décider à la main, jamais automatiquement"
   vol=$(docker volume ls -qf dangling=true | wc -l)
   taille_vol=$(docker system df --format '{{.Type}}\t{{.Reclaimable}}' | awk -F'\t' '/Local Volumes/{print $2}')
