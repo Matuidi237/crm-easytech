@@ -87,29 +87,43 @@ Si l'une de ces cinq étapes échoue, l'outil n'est pas en service.
 - **Projets, partenaires, campagnes** : écrans présents mais hors du parcours
   retenu pour la mise en service.
 
-## Surveiller l'espace disque
+## Surveiller l'espace disque du serveur
 
-Les builds Docker laissent derrière eux un cache et des images sans nom qui
-grossissent à chaque déploiement, et les journaux des conteneurs ne
-s'arrêtaient jamais de croître. Deux commandes, sur le serveur :
+`scripts/espace.sh` regarde le serveur entier, pas seulement ce projet : tous
+les conteneurs, toutes les applications, les journaux, les caches. Il ne dépend
+d'aucun projet et gagne à être copié une fois pour toutes :
 
 ```bash
-./scripts/espace.sh              # inspecte, ne touche à rien
-./scripts/espace.sh --nettoyer   # reprend ce qui se reconstruit tout seul
+install -m 755 /opt/crm/scripts/espace.sh /usr/local/bin/espace
+espace              # inspecte, ne touche à rien
+espace --nettoyer   # reprend ce qui se reconstruit seul
+espace --journaux   # vide en plus les journaux des conteneurs
 ```
 
-Le nettoyage ne touche ni les volumes, ni les images nommées, ni les
-conteneurs arrêtés : seulement le cache de build, les images sans nom, les
-journaux système au-delà de 200 Mo et les sauvegardes au-delà des dix
-dernières. Les deux gestes dangereux, `docker system prune -a` et
-`docker volume prune`, ne sont jamais exécutés. Ils supprimeraient
-respectivement les images des services arrêtés, site voisin compris, et les
-volumes non attachés, dont peut faire partie la base de données. L'inspection
-les signale pour que la décision reste humaine.
+L'inspection montre le disque, les plus gros dossiers et fichiers, la
+répartition Docker, la liste des conteneurs du serveur, la taille des journaux
+par conteneur, **ceux qui n'ont aucune limite de journaux**, le cache de build,
+les images sans nom, les volumes par taille et les dossiers de sauvegarde de
+tous les projets.
 
-Les journaux des conteneurs de ce projet sont désormais bornés à trois fichiers
-de dix mégaoctets dans `docker-compose.yml`. La limite ne s'applique qu'aux
-conteneurs recréés : un `docker compose up -d` suffit.
+Le nettoyage ne touche qu'à ce qui se reconstruit tout seul : cache de build,
+images sans nom, réseaux inutilisés, journaux système au-delà de 200 Mo,
+archives de `/var/log` de plus de quinze jours, cache apt, et les sauvegardes
+au-delà des dix dernières **dossier par dossier**, pour qu'un projet bavard
+n'efface pas l'historique d'un projet discret.
+
+Deux commandes n'y figurent pas, délibérément. `docker system prune -a`
+supprime les images qu'aucun conteneur **en marche** n'utilise : un service
+arrêté le temps d'une maintenance perd son image. `docker volume prune`
+supprime les volumes non attachés, dont une base de données au conteneur
+arrêté. L'inspection les chiffre et donne la commande nommée à employer, la
+décision reste humaine.
+
+Les journaux des conteneurs de ce projet sont bornés à trois fichiers de dix
+mégaoctets dans `docker-compose.yml`. La limite ne vaut que pour les conteneurs
+recréés : un `docker compose up -d` suffit. Pour les autres applications du
+serveur, l'inspection dit lesquelles n'ont pas de limite ; la correction se
+fait dans leur propre fichier compose.
 
 ## Déménager vers un autre serveur
 

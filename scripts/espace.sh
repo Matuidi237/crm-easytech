@@ -1,49 +1,58 @@
 #!/usr/bin/env bash
-# Où part l'espace disque du serveur, et comment en reprendre.
+# Où part l'espace disque du SERVEUR, et comment en reprendre.
 #
-#   ./scripts/espace.sh              inspecte, ne touche à rien
-#   ./scripts/espace.sh --nettoyer   récupère ce qui se récupère sans risque
+#   ./espace.sh              inspecte tout, ne touche à rien
+#   ./espace.sh --nettoyer   récupère ce qui se récupère sans risque
+#   ./espace.sh --journaux   vide en plus les journaux des conteneurs
 #
-# Le mode nettoyage ne touche QUE ce qui se reconstruit tout seul : cache de
-# build, images sans nom, journaux au-delà de la taille retenue. Il ne supprime
-# ni volume, ni image nommée, ni conteneur arrêté.
+# Portée : le serveur entier, tous projets et toutes applications
+# conteneurisées confondus. Le script ne dépend d'aucun projet et peut vivre
+# n'importe où ; sa place est /usr/local/bin/espace sur la machine.
 #
-# Ce que ce script ne fera jamais, et pourquoi :
+# Ce qu'il ne fera jamais, et pourquoi :
+#
 #   docker system prune -a   supprime les images qu'aucun conteneur EN MARCHE
 #                            n'utilise. Un service arrêté le temps d'une
-#                            maintenance perd alors son image, et le site voisin
-#                            qui tourne sur ce VPS aussi.
-#   docker volume prune      supprime les volumes non attachés. La base de
-#                            données en est un : un conteneur arrêté au mauvais
-#                            moment, et les données partent sans confirmation.
-# Ces deux cas sont signalés à l'inspection, pour que la décision reste humaine.
+#                            maintenance perd son image, et il faut la
+#                            reconstruire ou la retélécharger pour le relancer.
+#   docker volume prune      supprime les volumes non attachés. Une base de
+#                            données dont le conteneur est arrêté en est un :
+#                            les données partent sans confirmation.
+#
+# Ces deux cas sont inspectés et chiffrés, avec la commande toute prête, mais
+# jamais exécutés : ce sont les seuls gestes de cette liste qui détruisent
+# quelque chose qu'on ne peut pas reconstruire tout seul.
 
-set -euo pipefail
-cd "$(dirname "$0")/.."
+set -uo pipefail
 
 vert() { printf '\033[0;32m%s\033[0m\n' "$1"; }
 jaune() { printf '\033[0;33m%s\033[0m\n' "$1"; }
-titre() { printf '\n\033[1m%s\033[0m\n' "$1"; }
+titre() { printf '\n\033[1m-- %s\033[0m\n' "$1"; }
 
-ko() { numfmt --to=iec --suffix=B "${1:-0}" 2>/dev/null || echo "${1:-0}"; }
+ko() { numfmt --to=iec --suffix=B "${1:-0}" 2>/dev/null || echo "${1:-0}o"; }
 
-# Sans cette garde, « set -e » fait mourir le script au premier appel a docker
-# sur une machine qui n'en a pas, et on perd aussi le reste de l'inspection.
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
   AVEC_DOCKER=1
 else
   AVEC_DOCKER=0
 fi
 
-inspecter() {
-  set +e  # inspection : une commande absente ne doit pas arreter le diagnostic
-  titre "Disque"
-  df -h / | awk 'NR==1 || /\//'
+libre_ko() { df -P / | awk 'NR==2 {print $4}'; }
 
-  titre "Les dix plus gros dossiers de /"
-  # Un seul passage, en excluant les systèmes de fichiers virtuels : sans cela
-  # du traverse /proc et /sys et met une minute pour rien.
-  du -xh --max-depth=2 / 2>/dev/null | sort -rh | head -10 || true
+# ---------------------------------------------------------------- inspection
+
+inspecter() {
+  titre "Disque"
+  df -h -x tmpfs -x devtmpfs -x overlay 2>/dev/null | awk 'NR==1 || $NF=="/" || $NF ~ /^\/(mnt|srv|var|opt|home)/'
+
+  titre "Les plus gros dossiers du système"
+  # Systèmes virtuels exclus par « -x » : sans lui, du traverse /proc et /sys
+  # et met une minute pour rien.
+  du -xh --max-depth=2 / 2>/dev/null | sort -rh | head -12 || true
+
+  titre "Les dix plus gros fichiers, hors Docker"
+  find / -xdev -type f -size +100M -not -path '/var/lib/docker/*' -printf '%s\t%p\n' 2>/dev/null \
+    | sort -rn | head -10 | while IFS=$'\t' read -r t f; do printf '  %s  %s\n' "$(ko "$t")" "$f"; done || true
 
   if [ "$AVEC_DOCKER" -eq 0 ]; then
     echo
@@ -54,101 +63,163 @@ inspecter() {
   titre "Docker, par catégorie"
   docker system df
 
-  titre "Cache de build"
-  # Il grossit à chaque « docker compose build » et ne sert qu'à accélérer le
-  # suivant : c'est le premier endroit où reprendre de la place.
-  local cache
-  cache=$(docker system df --format '{{.Type}}\t{{.Reclaimable}}' | awk -F'\t' '/Build Cache/{print $2}')
-  echo "  récupérable : ${cache:-inconnu}"
-
-  titre "Images sans nom (restes de builds)"
-  local orphelines
-  orphelines=$(docker images -f dangling=true -q | wc -l)
-  echo "  $orphelines image(s)"
-  [ "$orphelines" -gt 0 ] && { docker images -f dangling=true --format '  {{.ID}}  {{.Size}}  créée {{.CreatedSince}}' | head -10 || true; }
+  titre "Conteneurs du serveur"
+  # Qui tourne, sous quelle image : c'est ce qui relie un volume ou une image
+  # à l'application qui s'en sert.
+  docker ps -a --format '{{.Names}}\t{{.State}}\t{{.Image}}\t{{.Status}}' \
+    | while IFS=$'\t' read -r n e i s; do
+        printf '  %-22s %-9s %-32s %s\n' "$n" "$e" "${i:0:32}" "${s:0:26}"
+      done
 
   titre "Journaux des conteneurs"
-  local total=0
+  total=0; gros=0
   for f in /var/lib/docker/containers/*/*-json.log; do
     [ -f "$f" ] || continue
-    local taille nom
-    taille=$(stat -c%s "$f")
+    taille=$(stat -c%s "$f" 2>/dev/null || echo 0)
     total=$((total + taille))
     if [ "$taille" -gt 52428800 ]; then
-      nom=$(docker inspect --format '{{.Name}}' "$(basename "$(dirname "$f")")" 2>/dev/null || echo "?")
-      jaune "  $(ko "$taille")  $nom"
+      gros=$((gros + 1))
+      nom=$(docker inspect --format '{{.Name}}' "$(basename "$(dirname "$f")")" 2>/dev/null | tr -d '/' || echo "?")
+      jaune "  $(ko "$taille")  ${nom:-inconnu}"
     fi
   done
   echo "  total : $(ko "$total")"
-  grep -q 'max-size' docker-compose.yml \
-    && echo "  (ce projet borne ses journaux ; un « docker compose up -d » applique la limite)" \
-    || jaune "  aucune limite dans docker-compose.yml : ils grossiront sans fin"
+  [ "$gros" -gt 0 ] && echo "  ($gros au-delà de 50 Mo ; « --journaux » les vide)"
 
+  titre "Conteneurs sans limite de journaux"
+  # Cause la plus fréquente d'une saturation lente : sans limite, Docker garde
+  # tout. Se corrige dans le compose du projet concerné, pas ici.
+  sans=0
+  for n in $(docker ps -a --format '{{.Names}}'); do
+    m=$(docker inspect --format '{{index .HostConfig.LogConfig.Config "max-size"}}' "$n" 2>/dev/null)
+    if [ -z "$m" ] || [ "$m" = "<no value>" ]; then
+      echo "  $n"
+      sans=$((sans + 1))
+    fi
+  done
+  [ "$sans" -eq 0 ] && echo "  aucun, tous bornés"
+
+  titre "Cache de build"
+  docker system df --format '{{.Type}}\t{{.Size}}\t{{.Reclaimable}}' 2>/dev/null \
+    | awk -F'\t' '/Build Cache/{print "  " $2 " dont " $3 " récupérable"}' || true
+
+  titre "Images sans nom, restes de builds"
+  orphelines=$(docker images -f dangling=true -q | wc -l)
+  echo "  $orphelines image(s)"
+  [ "$orphelines" -gt 0 ] && { docker images -f dangling=true --format '  {{.ID}}  {{.Size}}  {{.CreatedSince}}' | head -8 || true; }
+
+  titre "Volumes, par taille"
+  docker system df -v 2>/dev/null | sed -n '/VOLUME NAME/,$p' | head -14 || true
+
+  titre "Sauvegardes trouvées sur le serveur"
+  trouve=0
+  for d in $(find /opt /srv /root /home -maxdepth 3 -type d \( -name 'sauvegardes' -o -name 'backups' \) 2>/dev/null); do
+    trouve=1
+    printf '  %-42s %s (%s fichiers)\n' "$d" "$(du -sh "$d" 2>/dev/null | cut -f1)" "$(find "$d" -maxdepth 1 -type f | wc -l)"
+  done
+  [ "$trouve" -eq 0 ] && echo "  aucune"
+
+  titre "À décider à la main, jamais automatiquement"
+  vol=$(docker volume ls -qf dangling=true | wc -l)
+  taille_vol=$(docker system df --format '{{.Type}}\t{{.Reclaimable}}' | awk -F'\t' '/Local Volumes/{print $2}')
+  echo "  $vol volume(s) non attaché(s), ${taille_vol:-?} récupérable"
+  [ "$vol" -gt 0 ] && docker volume ls -f dangling=true --format '    {{.Name}}' | head -8
+  echo
+  echo "  Si vous décidez d'y toucher, après avoir vérifié ligne par ligne :"
+  echo "    docker volume rm <nom>     un volume, nommément"
+  echo "    docker image rm <id>       une image, nommément"
+  jaune "  « docker volume prune » et « docker system prune -a » ne sont pas"
+  jaune "  proposés : ils emportent les volumes et les images des services"
+  jaune "  simplement arrêtés, base de données comprise."
   fi
 
   titre "Journaux du système"
   journalctl --disk-usage 2>/dev/null || echo "  journalctl indisponible"
+  du -sh /var/log 2>/dev/null | sed 's|^|  /var/log : |' || true
 
-  titre "Sauvegardes de ce projet"
-  if [ -d sauvegardes ]; then
-    echo "  $(ls -1 sauvegardes/*.sql.gz 2>/dev/null | wc -l) fichier(s), $(du -sh sauvegardes 2>/dev/null | cut -f1)"
-    ls -1t sauvegardes/*.sql.gz 2>/dev/null | head -3 | sed 's/^/    /' || true
-  else
-    echo "  aucune"
-  fi
+  titre "Cache des paquets"
+  du -sh /var/cache/apt 2>/dev/null | sed 's/^/  /' || echo "  indisponible"
 
-  [ "$AVEC_DOCKER" -eq 0 ] && return 0
-
-  titre "À décider à la main, jamais automatiquement"
-  local volumes images
-  volumes=$(docker volume ls -qf dangling=true | wc -l)
-  images=$(docker images --format '{{.Repository}}' | grep -cv '<none>' || true)
-  echo "  $volumes volume(s) non attaché(s) — un d'eux peut être une base arrêtée"
-  [ "$volumes" -gt 0 ] && docker volume ls -f dangling=true --format '    {{.Name}}'
-  echo "  $images image(s) nommée(s) — certaines appartiennent aux autres services du VPS"
-  set -e
+  echo
+  vert "Inspection terminée. « --nettoyer » reprend ce qui se reconstruit seul."
 }
 
+# ---------------------------------------------------------------- nettoyage
+
 nettoyer() {
-  [ "$AVEC_DOCKER" -eq 1 ] || { jaune "Docker injoignable : lancez ce script sur le serveur."; exit 1; }
+  avec_journaux="${1:-non}"
+  depart=$(libre_ko)
 
   titre "Avant"
-  df -h / | awk 'NR==2 {print "  libre : " $4 " (" $5 " utilisé)"}'
+  df -h / | awk 'NR==2 {print "  libre : " $4 "  (" $5 " utilisé)"}'
 
-  titre "Cache de build"
-  docker builder prune -f | tail -1
+  if [ "$AVEC_DOCKER" -eq 1 ]; then
+    titre "Cache de build Docker"
+    docker builder prune -f 2>/dev/null | tail -1 || echo "  rien"
 
-  titre "Images sans nom"
-  docker image prune -f | tail -1
+    titre "Images sans nom"
+    docker image prune -f 2>/dev/null | tail -1 || echo "  rien"
+
+    titre "Réseaux inutilisés"
+    # Sans danger : un réseau se recrée au démarrage du projet qui le déclare.
+    docker network prune -f 2>/dev/null | tail -1 || echo "  rien"
+
+    if [ "$avec_journaux" = "oui" ]; then
+      titre "Journaux des conteneurs"
+      # Tronqués et non supprimés : le fichier reste ouvert par le moteur, le
+      # supprimer laisserait un descripteur orphelin et l'espace ne reviendrait
+      # qu'au redémarrage du conteneur.
+      repris=0
+      for f in /var/lib/docker/containers/*/*-json.log; do
+        [ -f "$f" ] || continue
+        repris=$((repris + $(stat -c%s "$f" 2>/dev/null || echo 0)))
+        : > "$f" 2>/dev/null || true
+      done
+      echo "  $(ko "$repris") repris"
+    fi
+  fi
 
   titre "Journaux du système"
   # Deux cents mégaoctets suffisent à remonter un incident récent.
   journalctl --vacuum-size=200M 2>&1 | tail -1 || echo "  journalctl indisponible"
 
-  titre "Sauvegardes au-delà des dix dernières"
-  if [ -d sauvegardes ]; then
-    local avant
-    avant=$(ls -1 sauvegardes/*.sql.gz 2>/dev/null | wc -l)
-    ls -1t sauvegardes/*.sql.gz 2>/dev/null | tail -n +11 | xargs -r rm --
-    echo "  $avant -> $(ls -1 sauvegardes/*.sql.gz 2>/dev/null | wc -l)"
+  titre "Journaux archivés de /var/log"
+  if find /var/log -type f \( -name '*.gz' -o -name '*.[0-9]' -o -name '*.old' \) -mtime +14 -delete 2>/dev/null; then
+    echo "  archives de plus de quinze jours supprimées"
   else
-    echo "  aucune"
+    echo "  rien"
   fi
 
   titre "Cache des paquets"
   apt-get clean 2>/dev/null && echo "  vidé" || echo "  ignoré"
 
+  titre "Sauvegardes au-delà des dix dernières, dossier par dossier"
+  # Par dossier et non globalement : sinon un projet bavard effacerait
+  # l'historique d'un projet discret.
+  for d in $(find /opt /srv /root /home -maxdepth 3 -type d -name 'sauvegardes' 2>/dev/null); do
+    avant=$(find "$d" -maxdepth 1 -type f | wc -l)
+    ls -1t "$d"/* 2>/dev/null | tail -n +11 | xargs -r rm -f --
+    apres=$(find "$d" -maxdepth 1 -type f | wc -l)
+    [ "$avant" -ne "$apres" ] && echo "  $d : $avant -> $apres"
+  done
+
   titre "Après"
-  df -h / | awk 'NR==2 {print "  libre : " $4 " (" $5 " utilisé)"}'
+  df -h / | awk 'NR==2 {print "  libre : " $4 "  (" $5 " utilisé)"}'
+  gagne=$(( $(libre_ko) - depart ))
+  [ "$gagne" -gt 0 ] && vert "  repris : $(ko $((gagne * 1024)))"
+
   echo
   vert "Terminé. Rien d'irremplaçable n'a été supprimé."
-  echo
-  jaune "Les journaux déjà écrits ne rétrécissent qu'au redémarrage des"
-  jaune "conteneurs. Si l'inspection en signalait de gros : docker compose up -d"
+  if [ "$avec_journaux" != "oui" ] && [ "$AVEC_DOCKER" -eq 1 ]; then
+    echo
+    echo "Les journaux des conteneurs n'ont pas été touchés."
+    echo "Pour les vider aussi : $0 --journaux"
+  fi
 }
 
 case "${1:-}" in
-  --nettoyer) nettoyer ;;
+  --nettoyer) nettoyer non ;;
+  --journaux) nettoyer oui ;;
   "" | --etat) inspecter ;;
-  *) echo "Usage : $0 [--nettoyer]"; exit 1 ;;
+  *) echo "Usage : $0 [--nettoyer | --journaux]"; exit 1 ;;
 esac
