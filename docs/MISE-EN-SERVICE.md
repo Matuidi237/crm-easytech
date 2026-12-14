@@ -87,6 +87,30 @@ Si l'une de ces cinq étapes échoue, l'outil n'est pas en service.
 - **Projets, partenaires, campagnes** : écrans présents mais hors du parcours
   retenu pour la mise en service.
 
+## Surveiller l'espace disque
+
+Les builds Docker laissent derrière eux un cache et des images sans nom qui
+grossissent à chaque déploiement, et les journaux des conteneurs ne
+s'arrêtaient jamais de croître. Deux commandes, sur le serveur :
+
+```bash
+./scripts/espace.sh              # inspecte, ne touche à rien
+./scripts/espace.sh --nettoyer   # reprend ce qui se reconstruit tout seul
+```
+
+Le nettoyage ne touche ni les volumes, ni les images nommées, ni les
+conteneurs arrêtés : seulement le cache de build, les images sans nom, les
+journaux système au-delà de 200 Mo et les sauvegardes au-delà des dix
+dernières. Les deux gestes dangereux, `docker system prune -a` et
+`docker volume prune`, ne sont jamais exécutés. Ils supprimeraient
+respectivement les images des services arrêtés, site voisin compris, et les
+volumes non attachés, dont peut faire partie la base de données. L'inspection
+les signale pour que la décision reste humaine.
+
+Les journaux des conteneurs de ce projet sont désormais bornés à trois fichiers
+de dix mégaoctets dans `docker-compose.yml`. La limite ne s'applique qu'aux
+conteneurs recréés : un `docker compose up -d` suffit.
+
 ## Déménager vers un autre serveur
 
 Voir `scripts/migrer-serveur.sh`. Sur l'ancien serveur :
