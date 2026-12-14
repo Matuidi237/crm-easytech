@@ -50,6 +50,7 @@ export default function UtilisateursPage() {
   const [nomComplet, setNomComplet] = useState("");
   const [email, setEmail] = useState("");
   const [fonction, setFonction] = useState("");
+  const [pays, setPays] = useState("");
   const [role, setRole] = useState<Role>("COMMERCIAL");
   const [responsableId, setResponsableId] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
@@ -97,12 +98,22 @@ export default function UtilisateursPage() {
     setSucces(null);
     setCreation(true);
     try {
-      await createUtilisateur({ identifiant, nomComplet, email, fonction, role, motDePasse, responsableId: responsableId || null });
+      await createUtilisateur({
+        identifiant,
+        nomComplet,
+        email,
+        fonction,
+        pays,
+        role,
+        motDePasse,
+        responsableId: responsableId || null,
+      });
       setSucces(t("users.compteCree", { identifiant }));
       setIdentifiant("");
       setNomComplet("");
       setEmail("");
       setFonction("");
+      setPays("");
       setMotDePasse("");
       setResponsableId("");
       setFormOuvert(false);
@@ -228,6 +239,20 @@ export default function UtilisateursPage() {
               <div className="field">
                 <label htmlFor="u-fonction">{t("users.fonction")}</label>
                 <input id="u-fonction" value={fonction} onChange={(e) => setFonction(e.target.value)} placeholder={t("users.fonctionPlaceholder")} />
+              </div>
+              <div className="field">
+                {/* Son territoire. Pour un commercial, ce n'est pas un
+                    renseignement d'annuaire : la fiche client qu'il cree y est
+                    rattachee d'office, et sans pays ses clients n'appartiennent
+                    a aucun marche. */}
+                <label htmlFor="u-pays">{t("users.pays")}</label>
+                <input
+                  id="u-pays"
+                  value={pays}
+                  onChange={(e) => setPays(e.target.value)}
+                  placeholder={t("users.paysPlaceholder")}
+                />
+                <div className="field-hint">{t("users.paysAide")}</div>
               </div>
               <div className="field">
                 <label htmlFor="u-role">{t("users.role")}</label>

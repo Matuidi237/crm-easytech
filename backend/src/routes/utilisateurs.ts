@@ -84,7 +84,8 @@ utilisateursRouter.get("/options", async (req, res) => {
 });
 
 utilisateursRouter.post("/", async (req, res) => {
-  const { identifiant, nomComplet, email, fonction, role, motDePasse, responsableId } = req.body as Record<string, string>;
+  const { identifiant, nomComplet, email, fonction, pays, role, motDePasse, responsableId } =
+    req.body as Record<string, string>;
   const moi = req.utilisateur!;
 
   if (!identifiant?.trim() || !nomComplet?.trim() || !motDePasse) {
@@ -111,6 +112,11 @@ utilisateursRouter.post("/", async (req, res) => {
       nomComplet: nomComplet.trim(),
       email: email?.trim() || null,
       fonction: fonction?.trim() || null,
+      /* Son territoire. Pour un commercial ce n'est pas un ornement : la route
+         de création de client impose ce pays à toute fiche qu'il enregistre.
+         Sans lui, ses clients n'appartiennent à aucun marché et la carte reste
+         vide. */
+      pays: pays?.trim() || null,
       role: roleCible,
       responsableId: rattachement,
       motDePasseHash: await bcrypt.hash(motDePasse, 10),
@@ -122,10 +128,11 @@ utilisateursRouter.post("/", async (req, res) => {
 });
 
 utilisateursRouter.put("/:id", async (req, res) => {
-  const { nomComplet, email, fonction, role, actif, responsableId } = req.body as {
+  const { nomComplet, email, fonction, pays, role, actif, responsableId } = req.body as {
     nomComplet?: string;
     email?: string;
     fonction?: string;
+    pays?: string;
     role?: string;
     actif?: boolean;
     responsableId?: string | null;
@@ -155,6 +162,7 @@ utilisateursRouter.put("/:id", async (req, res) => {
         ...(nomComplet !== undefined ? { nomComplet: nomComplet.trim() } : {}),
         ...(email !== undefined ? { email: email.trim() || null } : {}),
         ...(fonction !== undefined ? { fonction: fonction.trim() || null } : {}),
+        ...(pays !== undefined ? { pays: pays.trim() || null } : {}),
         ...(roleCible !== undefined ? { role: roleCible } : {}),
         ...(actif !== undefined ? { actif } : {}),
         ...(responsableId !== undefined && moi.role !== "RESPONSABLE_COMMERCIAL"

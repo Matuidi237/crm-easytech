@@ -210,6 +210,9 @@ export async function createUtilisateur(data: {
   nomComplet: string;
   email: string;
   fonction: string;
+  /** Territoire du compte. Determinant pour un commercial : la route de
+      creation de client impose ce pays a toute fiche qu'il enregistre. */
+  pays: string;
   role: Role;
   motDePasse: string;
   responsableId?: string | null;
@@ -225,7 +228,15 @@ export async function createUtilisateur(data: {
 
 export async function updateUtilisateur(
   id: string,
-  data: Partial<{ nomComplet: string; email: string; fonction: string; role: Role; actif: boolean; responsableId: string | null }>
+  data: Partial<{
+    nomComplet: string;
+    email: string;
+    fonction: string;
+    pays: string;
+    role: Role;
+    actif: boolean;
+    responsableId: string | null;
+  }>
 ) {
   const res = await authedFetch(`/api/utilisateurs/${id}`, {
     method: "PUT",
