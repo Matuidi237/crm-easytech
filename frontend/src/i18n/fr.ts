@@ -17,6 +17,7 @@ export const fr = {
   "cal.objectifFixe": "fixé par votre responsable",
   "cal.sansObjectifFixe": "Aucun objectif fixé",
   "commun.annuler": "Annuler",
+  "commun.tous": "Tous",
   "commun.enregistrer": "Enregistrer",
   "commun.enregistrement": "Enregistrement…",
   "commun.fermer": "Fermer",
@@ -184,6 +185,80 @@ export const fr = {
   "clients.exportCa": "Chiffre d'affaires",
 
   /* ------------------------------------------------------------- Import */
+  /* --- Import : lecture automatique, rapprochement, verdict --- */
+  "import.sousTitreAuto":
+    "Déposez le fichier tel qu'il est. L'outil reconnaît les colonnes, retrouve les clients déjà connus et n'écrit que ce qui apporte quelque chose.",
+  "import.formatsAcceptes": "Excel, CSV, JSON, Word ou PDF. 25 Mo maximum.",
+  "import.lectureEnCours": "Lecture du fichier…",
+  "import.ecritureEnCours": "Enregistrement…",
+  "import.detail": "Ligne par ligne",
+  "import.tronque": "Seules les 300 premières lignes sont détaillées ici. Les compteurs ci-dessus portent sur la totalité du fichier.",
+  "import.colLigne": "Ligne",
+  "import.colNomTrouve": "Client reconnu",
+  "import.colVerdict": "Ce qui se passera",
+  "import.colApport": "Apport",
+  "import.vNOUVEAU": "Nouvelles fiches",
+  "import.vENRICHISSEMENT": "Fiches complétées",
+  "import.vIDENTIQUE": "Déjà connues",
+  "import.vDOUBLON_FICHIER": "Doublons du fichier",
+  "import.rapproche.EMAIL": "Même adresse mail qu'une fiche existante",
+  "import.rapproche.NOM": "Même raison sociale qu'une fiche existante",
+  "import.rapproche.TELEPHONE": "Même numéro qu'une fiche existante",
+  "import.rapproche.SITE": "Même site web qu'une fiche existante",
+  "import.rapproche.DOMAINE": "Même domaine de messagerie qu'une fiche existante",
+  "import.divergence": "valeur différente, conservée à part",
+  "import.champsRetenus": "{n} information(s) retenue(s)",
+  "import.nomSeul": "Nom seul, aucune coordonnée",
+  "import.rienDeNeuf": "Rien que la base ne sache déjà",
+  "import.appliquerEnrichissements": "Compléter aussi les {n} fiche(s) déjà connues",
+  "import.validerN": "Enregistrer {n} fiche(s)",
+  "import.termine": "Import terminé",
+  "import.resCrees": "Créées",
+  "import.resEnrichis": "Complétées",
+  "import.resIgnores": "Ignorées",
+  "import.resErreurs": "{n} ligne(s) n'ont pas pu être enregistrées.",
+  "import.nouvelImport": "Importer un autre fichier",
+  "import.examenExpire":
+    "L'analyse a expiré, elle n'est gardée qu'une demi-heure. Déposez le fichier à nouveau.",
+  "import.lignesSansNom": "{n} ligne(s) écartée(s) : aucun nom d'entreprise n'y a été trouvé.",
+  "import.horsPortefeuille":
+    "{n} de ces entreprises sont suivies par un autre commercial. Votre apport complétera leur fiche, mais elles n'entreront pas dans votre portefeuille.",
+  "import.generiquesTitre": "{n} adresse(s) de service",
+  "import.generiquesTexte":
+    "Ces adresses, du type contact@ ou info@, ne désignent personne en particulier. Elles aboutissent à une boîte partagée, souvent peu relevée. Cherchez le nom d'un interlocuteur avant de prospecter.",
+  "import.colonnesReconnues": "Voir comment les colonnes ont été reconnues",
+  "import.colEntete": "Colonne du fichier",
+  "import.colChamp": "Champ de l'ERP",
+  "import.colMotif": "Reconnue par",
+  "import.colonneIgnoree": "Non reprise",
+  "import.motif.entete": "son intitulé",
+  "import.motif.contenu": "son contenu",
+  "import.motif.deduit": "déduction",
+
+  /* Diagnostics de lecture, émis par le serveur. */
+  "import.extraction.plusieursFeuilles": "Le classeur compte {n} feuilles : toutes ont été lues.",
+  "import.extraction.tableauWord": "{n} tableau(x) trouvé(s) dans le document Word.",
+  "import.extraction.colonnesIgnorees": "{n} colonne(s) n'ont pas d'équivalent dans l'ERP et ne seront pas reprises.",
+  "import.extraction.sansColonneNom": "Aucune colonne ne porte de raison sociale. Rien ne peut être importé de ce fichier.",
+  "import.extraction.lectureProse":
+    "Document sans colonnes : {n} fiche(s) ont été reconstituées à partir des coordonnées trouvées dans le texte. Relisez-les avant d'enregistrer.",
+  "import.extraction.proseSansContact":
+    "Aucune adresse mail ni numéro de téléphone n'a été trouvé dans ce document. Il n'y a rien à en tirer.",
+  "import.extraction.paysImpose":
+    "Vous ne vendez que sur votre territoire : toutes ces fiches seront rattachées au pays {pays}, quel que soit le pays indiqué dans le fichier.",
+  "import.extraction.fichierVide": "Le fichier ne contient aucune donnée.",
+
+  /* Refus de format, renvoyés avec le code 415. */
+  "import.format.image":
+    "Une image ne peut pas être lue : le texte y est dessiné, pas écrit. Ressaisissez les coordonnées ou demandez le fichier d'origine.",
+  "import.format.pdfScanne":
+    "Ce PDF est un document scanné, donc une image. Son texte n'est pas lisible par la machine.",
+  "import.format.docAncien":
+    "Le format .doc d'avant 2007 n'est pas lisible. Réenregistrez le document en .docx depuis Word.",
+  "import.format.inconnu": "Ce type de fichier n'est pas pris en charge.",
+
+  "champ.emailSupplementaire": "Contact supplémentaire",
+  "champ.telephoneSupplementaire": "Numéro supplémentaire",
   "import.titre": "Importer des clients",
   "import.sousTitre": "Ajoutez des clients depuis un fichier CSV, Excel ou JSON.",
   "import.voirClients": "Voir les clients",

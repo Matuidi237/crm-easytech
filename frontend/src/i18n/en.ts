@@ -17,6 +17,7 @@ export const en: Record<keyof typeof fr, string> = {
   "cal.objectifFixe": "set by your manager",
   "cal.sansObjectifFixe": "No target set",
   "commun.annuler": "Cancel",
+  "commun.tous": "All",
   "commun.enregistrer": "Save",
   "commun.enregistrement": "Saving…",
   "commun.fermer": "Close",
@@ -184,6 +185,80 @@ export const en: Record<keyof typeof fr, string> = {
   "clients.exportCa": "Revenue",
 
   /* ------------------------------------------------------------- Import */
+  /* --- Import: automatic reading, matching, verdict --- */
+  "import.sousTitreAuto":
+    "Drop the file as it is. The tool recognises the columns, finds clients already known, and only writes what adds something.",
+  "import.formatsAcceptes": "Excel, CSV, JSON, Word or PDF. 25 MB maximum.",
+  "import.lectureEnCours": "Reading the file\u2026",
+  "import.ecritureEnCours": "Saving\u2026",
+  "import.detail": "Row by row",
+  "import.tronque": "Only the first 300 rows are detailed here. The counters above cover the whole file.",
+  "import.colLigne": "Row",
+  "import.colNomTrouve": "Client recognised",
+  "import.colVerdict": "What will happen",
+  "import.colApport": "Contribution",
+  "import.vNOUVEAU": "New records",
+  "import.vENRICHISSEMENT": "Records completed",
+  "import.vIDENTIQUE": "Already known",
+  "import.vDOUBLON_FICHIER": "Duplicates within the file",
+  "import.rapproche.EMAIL": "Same email address as an existing record",
+  "import.rapproche.NOM": "Same company name as an existing record",
+  "import.rapproche.TELEPHONE": "Same number as an existing record",
+  "import.rapproche.SITE": "Same website as an existing record",
+  "import.rapproche.DOMAINE": "Same mail domain as an existing record",
+  "import.divergence": "different value, kept separately",
+  "import.champsRetenus": "{n} detail(s) kept",
+  "import.nomSeul": "Name only, no contact details",
+  "import.rienDeNeuf": "Nothing the database does not already hold",
+  "import.appliquerEnrichissements": "Also complete the {n} record(s) already known",
+  "import.validerN": "Save {n} record(s)",
+  "import.termine": "Import finished",
+  "import.resCrees": "Created",
+  "import.resEnrichis": "Completed",
+  "import.resIgnores": "Ignored",
+  "import.resErreurs": "{n} row(s) could not be saved.",
+  "import.nouvelImport": "Import another file",
+  "import.examenExpire":
+    "The analysis has expired, it is only kept for half an hour. Please drop the file again.",
+  "import.lignesSansNom": "{n} row(s) set aside: no company name was found in them.",
+  "import.horsPortefeuille":
+    "{n} of these companies are handled by another sales rep. What you add will complete their record, but they will not enter your portfolio.",
+  "import.generiquesTitre": "{n} service address(es)",
+  "import.generiquesTexte":
+    "Addresses such as contact@ or info@ designate nobody in particular. They reach a shared mailbox, often rarely read. Find a named contact before prospecting.",
+  "import.colonnesReconnues": "See how the columns were recognised",
+  "import.colEntete": "File column",
+  "import.colChamp": "ERP field",
+  "import.colMotif": "Recognised by",
+  "import.colonneIgnoree": "Not used",
+  "import.motif.entete": "its heading",
+  "import.motif.contenu": "its content",
+  "import.motif.deduit": "deduction",
+
+  /* Reading diagnostics, issued by the server. */
+  "import.extraction.plusieursFeuilles": "The workbook has {n} sheets: all were read.",
+  "import.extraction.tableauWord": "{n} table(s) found in the Word document.",
+  "import.extraction.colonnesIgnorees": "{n} column(s) have no equivalent in the ERP and will not be used.",
+  "import.extraction.sansColonneNom": "No column holds a company name. Nothing can be imported from this file.",
+  "import.extraction.lectureProse":
+    "Document without columns: {n} record(s) were reconstructed from the contact details found in the text. Please review them before saving.",
+  "import.extraction.proseSansContact":
+    "No email address or phone number was found in this document. There is nothing to take from it.",
+  "import.extraction.paysImpose":
+    "You only sell in your own territory: all these records will be attached to {pays}, whatever country the file states.",
+  "import.extraction.fichierVide": "The file contains no data.",
+
+  /* Format refusals, returned with code 415. */
+  "import.format.image":
+    "An image cannot be read: the text in it is drawn, not written. Retype the details or ask for the original file.",
+  "import.format.pdfScanne":
+    "This PDF is a scanned document, therefore an image. Its text cannot be read by the machine.",
+  "import.format.docAncien":
+    "The pre-2007 .doc format cannot be read. Save the document again as .docx from Word.",
+  "import.format.inconnu": "This file type is not supported.",
+
+  "champ.emailSupplementaire": "Additional contact",
+  "champ.telephoneSupplementaire": "Additional number",
   "import.titre": "Import clients",
   "import.sousTitre": "Add clients from a CSV, Excel or JSON file.",
   "import.voirClients": "View the clients",

@@ -1,0 +1,210 @@
+import Papa from "papaparse";
+import * as XLSX from "xlsx";
+import { fichesDepuisTableau, reconnaitreColonnes } from "./tabulaire.js";
+import { fichesDepuisTexte, tableauxDepuisHtml } from "./texte.js";
+import type { Diagnostic, Extraction, FicheCandidate } from "./types.js";
+
+/**
+ * Lire un fichier déposé, quel qu'il soit, et en tirer des fiches clients.
+ *
+ * Tout se passe sur le serveur, sans service externe : décision de décembre
+ * 2026, le portefeuille client ne sort pas de la machine. Cela fixe la limite
+ * honnête de ce module : il lit ce qui est écrit, il ne devine pas ce qui est
+ * dessiné. Un PDF scanné ou une photo sont refusés en clair plutôt que
+ * silencieusement vidés.
+ */
+
+const extensionDe = (nom: string) => (nom.toLowerCase().split(".").pop() ?? "").trim();
+
+export async function extraireFiches(
+  buffer: Buffer,
+  nomFichier: string,
+  mimetype: string
+): Promise<Extraction> {
+  const ext = extensionDe(nomFichier);
+  const diagnostics: Diagnostic[] = [];
+
+  if (["png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "heic"].includes(ext) || mimetype.startsWith("image/")) {
+    throw new ErreurFormat("format.image");
+  }
+
+  if (ext === "json" || mimetype === "application/json") {
+    const data = JSON.parse(buffer.toString("utf-8"));
+    const rows: Record<string, unknown>[] = Array.isArray(data) ? data : [data];
+    const headers = [...new Set(rows.flatMap((r) => Object.keys(r ?? {})))];
+    return depuisTableau("json", headers, rows, diagnostics);
+  }
+
+  if (ext === "csv" || ext === "tsv" || mimetype === "text/csv") {
+    const texte = decoder(buffer);
+    const res = Papa.parse<Record<string, unknown>>(texte, {
+      header: true,
+      skipEmptyLines: true,
+      dynamicTyping: false,
+    });
+    return depuisTableau(ext, res.meta.fields ?? [], res.data, diagnostics);
+  }
+
+  if (ext === "xlsx" || ext === "xls" || ext === "xlsm" || mimetype.includes("spreadsheet")) {
+    const classeur = XLSX.read(buffer, { type: "buffer" });
+    /* Toutes les feuilles, et non la première seulement : l'ancien lecteur
+       ignorait les suivantes sans le dire, et un fichier « Clients » dont le
+       deuxième onglet porte le Gabon arrivait amputé. */
+    const parFeuille = classeur.SheetNames.map((nom) => ({
+      nom,
+      rows: XLSX.utils.sheet_to_json<Record<string, unknown>>(classeur.Sheets[nom], { defval: "" }),
+    })).filter((f) => f.rows.length > 0);
+
+    if (parFeuille.length === 0) return vide("xlsx", diagnostics);
+    if (parFeuille.length > 1) {
+      diagnostics.push({
+        niveau: "info",
+        cle: "extraction.plusieursFeuilles",
+        valeurs: { n: parFeuille.length },
+      });
+    }
+
+    const fiches: FicheCandidate[] = [];
+    const lignesSansNom: number[] = [];
+    let colonnes: Extraction["colonnes"];
+    for (const feuille of parFeuille) {
+      const headers = [...new Set(feuille.rows.flatMap((r) => Object.keys(r)))];
+      const part = depuisTableau("xlsx", headers, feuille.rows, []);
+      fiches.push(...part.fiches);
+      lignesSansNom.push(...part.lignesSansNom);
+      colonnes ??= part.colonnes;
+    }
+    return { format: "xlsx", fiches, diagnostics, colonnes, lignesSansNom };
+  }
+
+  if (ext === "docx") {
+    const mammoth = await import("mammoth");
+    const { value: html } = await mammoth.convertToHtml({ buffer });
+    const tableaux = tableauxDepuisHtml(html);
+
+    if (tableaux.length > 0) {
+      const fiches: FicheCandidate[] = [];
+      const lignesSansNom: number[] = [];
+      let colonnes: Extraction["colonnes"];
+      for (const t of tableaux) {
+        const part = depuisTableau("docx", t.headers, t.rows, []);
+        fiches.push(...part.fiches);
+        lignesSansNom.push(...part.lignesSansNom);
+        colonnes ??= part.colonnes;
+      }
+      if (fiches.length > 0) {
+        diagnostics.push({ niveau: "info", cle: "extraction.tableauWord", valeurs: { n: tableaux.length } });
+        return { format: "docx", fiches, diagnostics, colonnes, lignesSansNom };
+      }
+    }
+
+    const { value: texte } = await mammoth.extractRawText({ buffer });
+    return depuisProse("docx", texte, diagnostics);
+  }
+
+  if (ext === "doc") {
+    // Le format binaire d'avant 2007 n'est pas lisible sans convertisseur.
+    throw new ErreurFormat("format.docAncien");
+  }
+
+  if (ext === "pdf" || mimetype === "application/pdf") {
+    const texte = await texteDuPdf(buffer);
+    if (texte.replace(/\s/g, "").length < 40) {
+      // Un PDF sans texte est une image dans une enveloppe PDF.
+      throw new ErreurFormat("format.pdfScanne");
+    }
+    return depuisProse("pdf", texte, diagnostics);
+  }
+
+  if (ext === "txt" || ext === "md" || mimetype.startsWith("text/")) {
+    return depuisProse(ext || "txt", decoder(buffer), diagnostics);
+  }
+
+  throw new ErreurFormat("format.inconnu");
+}
+
+export class ErreurFormat extends Error {
+  constructor(public cle: string) {
+    super(cle);
+    this.name = "ErreurFormat";
+  }
+}
+
+/**
+ * Les fichiers de la région arrivent souvent en Windows-1252 : un CSV exporté
+ * d'un vieux logiciel comptable y écrit « Société » que l'UTF-8 rend
+ * « Soci�t� ». On s'en remet au repère de l'octet invalide.
+ */
+function decoder(buffer: Buffer): string {
+  const utf8 = buffer.toString("utf-8");
+  if (!utf8.includes("�")) return utf8.replace(/^﻿/, "");
+  return buffer.toString("latin1");
+}
+
+function depuisTableau(
+  format: string,
+  headers: string[],
+  rows: Record<string, unknown>[],
+  diagnostics: Diagnostic[]
+): Extraction {
+  const { mapping, motifs } = reconnaitreColonnes(headers, rows);
+  const { fiches, lignesSansNom } = fichesDepuisTableau(headers, rows, mapping);
+
+  const colonnes = headers.map((h) => ({ entete: h, champ: mapping[h], motif: motifs[h] }));
+  const ignorees = colonnes.filter((c) => !c.champ).length;
+  if (ignorees > 0) {
+    diagnostics.push({ niveau: "info", cle: "extraction.colonnesIgnorees", valeurs: { n: ignorees } });
+  }
+  if (!colonnes.some((c) => c.champ === "nom")) {
+    diagnostics.push({ niveau: "erreur", cle: "extraction.sansColonneNom" });
+  }
+
+  return { format, fiches, diagnostics, colonnes, lignesSansNom };
+}
+
+function depuisProse(format: string, texte: string, diagnostics: Diagnostic[]): Extraction {
+  const fiches = fichesDepuisTexte(texte);
+  diagnostics.push({ niveau: "attention", cle: "extraction.lectureProse", valeurs: { n: fiches.length } });
+  if (fiches.length === 0) diagnostics.push({ niveau: "erreur", cle: "extraction.proseSansContact" });
+  return { format, fiches, diagnostics, lignesSansNom: [] };
+}
+
+function vide(format: string, diagnostics: Diagnostic[]): Extraction {
+  diagnostics.push({ niveau: "erreur", cle: "extraction.fichierVide" });
+  return { format, fiches: [], diagnostics, lignesSansNom: [] };
+}
+
+/** Texte d'un PDF natif, page par page, via le moteur de Mozilla. */
+async function texteDuPdf(buffer: Buffer): Promise<string> {
+  const pdfjs: any = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const doc = await pdfjs.getDocument({
+    data: new Uint8Array(buffer),
+    // Un PDF importé est une donnée, pas un programme : ni polices distantes,
+    // ni exécution de ce qu'il transporte.
+    isEvalSupported: false,
+    disableFontFace: true,
+  }).promise;
+
+  const pages: string[] = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const page = await doc.getPage(i);
+    const contenu = await page.getTextContent();
+    /* Les éléments arrivent par position, sans retours à la ligne. On recompose
+       les lignes par leur ordonnée, sinon tout le document devient un seul
+       paragraphe et le découpage en blocs n'a plus de prise. */
+    const parLigne = new Map<number, string[]>();
+    for (const item of contenu.items as { str: string; transform: number[] }[]) {
+      if (!item.str.trim()) continue;
+      const y = Math.round(item.transform[5]);
+      if (!parLigne.has(y)) parLigne.set(y, []);
+      parLigne.get(y)!.push(item.str);
+    }
+    const lignes = [...parLigne.entries()]
+      .sort((a, b) => b[0] - a[0])
+      .map(([, mots]) => mots.join(" ").replace(/\s+/g, " ").trim());
+    pages.push(lignes.join("\n"));
+    page.cleanup();
+  }
+  await doc.destroy();
+  return pages.join("\n\n");
+}

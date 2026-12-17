@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ImportFile, PreviewResponse, commitImport, deleteImportFile, fetchImportFiles, previewImport } from "../api";
+import {
+  AnalyseImport,
+  ImportFile,
+  LigneAnalysee,
+  analyserImport,
+  deleteImportFile,
+  fetchImportFiles,
+  validerImport,
+  type ErreurImport,
+} from "../api";
 import { useAuth } from "../AuthContext";
 import { useLangue, type CleTraduction } from "../i18n";
-import { fr } from "../i18n/fr";
-import { en } from "../i18n/en";
 import {
   IconAlert,
   IconArrowRight,
@@ -15,27 +22,21 @@ import {
 } from "../components/Icons";
 
 /**
- * Devine l'association colonne du fichier -> champ de l'ERP.
+ * Importer un fichier client, sans association de colonnes.
  *
- * L'entête du fichier est comparée aux libellés des DEUX langues : un fichier
- * français reste reconnu même si l'interface est en anglais, et l'inverse.
+ * L'écran d'avant demandait au commercial de dire à quel champ correspondait
+ * chacune de ses colonnes. Il le faisait mal, et surtout il écrivait aveugle :
+ * rien ne l'avertissait qu'il créait pour la troisième fois le même client.
+ * L'écran d'aujourd'hui ne demande rien et montre tout : ce qui entre, ce qui
+ * complète une fiche déjà là, et ce qui n'apporte rien et sera ignoré.
  */
-function guessMapping(
-  headers: string[],
-  fields: string[],
-  libelles: (champ: string) => string[]
-): Record<string, string | null> {
-  const mapping: Record<string, string | null> = {};
-  const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-  for (const header of headers) {
-    const normHeader = normalize(header);
-    const match = fields.find(
-      (f) => normalize(f) === normHeader || libelles(f).some((l) => normalize(l) === normHeader)
-    );
-    mapping[header] = match ?? null;
-  }
-  return mapping;
-}
+
+const VERDICTS: { cle: LigneAnalysee["verdict"]; couleur: string }[] = [
+  { cle: "NOUVEAU", couleur: "pill-success" },
+  { cle: "ENRICHISSEMENT", couleur: "pill-info" },
+  { cle: "IDENTIQUE", couleur: "pill-muted" },
+  { cle: "DOUBLON_FICHIER", couleur: "pill-warn" },
+];
 
 export default function ImportPage() {
   const { t, nombre, dateHeure } = useLangue();
@@ -44,15 +45,15 @@ export default function ImportPage() {
      base client est centrale. Voir la route DELETE /api/import/:id. */
   const peutRetirerUnLot = peut("clients.supprimer");
   const voitToutLeMonde = peut("clients.voirTous");
-  const champ = (f: string) => t(`champ.${f}` as CleTraduction);
-  const champToutesLangues = (f: string) => [fr[`champ.${f}` as keyof typeof fr], en[`champ.${f}` as keyof typeof en]];
 
-  const [preview, setPreview] = useState<PreviewResponse | null>(null);
-  const [mapping, setMapping] = useState<Record<string, string | null>>({});
+  const [analyse, setAnalyse] = useState<AnalyseImport | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ totalRows: number; importedRows: number; errors: { ligne: number; message: string }[] } | null>(null);
-  const [importing, setImporting] = useState(false);
+  const [resultat, setResultat] = useState<{ crees: number; enrichis: number; ignores: number; erreurs: { ligne: number | null; nom: string; message: string }[] } | null>(null);
+  const [lecture, setLecture] = useState(false);
+  const [ecriture, setEcriture] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [avecEnrichissements, setAvecEnrichissements] = useState(true);
+  const [filtre, setFiltre] = useState<LigneAnalysee["verdict"] | "TOUS">("TOUS");
   const [files, setFiles] = useState<ImportFile[]>([]);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -60,39 +61,45 @@ export default function ImportPage() {
   function loadFiles() {
     fetchImportFiles().then(setFiles).catch((e) => setError(e.message));
   }
-
   useEffect(loadFiles, []);
 
   async function handleFile(file: File) {
     setError(null);
-    setResult(null);
+    setResultat(null);
+    setAnalyse(null);
+    setLecture(true);
     try {
-      const res = await previewImport(file);
-      setPreview(res);
-      setMapping(guessMapping(res.headers, res.clientFields, champToutesLangues));
+      const a = await analyserImport(file);
+      setAnalyse(a);
+      setFiltre("TOUS");
     } catch (e) {
-      setError((e as Error).message);
+      const err = e as ErreurImport;
+      // Le serveur renvoie une clé quand il sait pourquoi il refuse.
+      setError(err.cle ? t(`import.${err.cle}` as CleTraduction) : err.message);
+    } finally {
+      setLecture(false);
     }
   }
 
-  async function handleCommit() {
-    if (!preview) return;
-    setImporting(true);
+  async function handleValider() {
+    if (!analyse) return;
+    setEcriture(true);
     setError(null);
     try {
-      const res = await commitImport(preview.token, mapping);
-      setResult(res);
-      setPreview(null);
+      const r = await validerImport(analyse.token, avecEnrichissements);
+      setResultat(r);
+      setAnalyse(null);
       loadFiles();
     } catch (e) {
-      setError((e as Error).message);
+      const err = e as ErreurImport;
+      setError(err.cle === "EXAMEN_EXPIRE" ? t("import.examenExpire") : err.message);
     } finally {
-      setImporting(false);
+      setEcriture(false);
     }
   }
 
   async function handleDeleteFile(file: ImportFile) {
-    if (!confirm(t("import.confirmerSuppression", { fichier: file.nomFichier, n: file.nbClientsActuels }))) return;
+    if (!confirm(t("import.confirmerSuppression", { fichier: file.nomFichier }))) return;
     setDeletingId(file.id);
     try {
       await deleteImportFile(file.id);
@@ -104,154 +111,329 @@ export default function ImportPage() {
     }
   }
 
-  const champsMappes = Object.values(mapping).filter(Boolean).length;
-  const nomMappe = Object.values(mapping).includes("nom");
+  const lignesVisibles = analyse
+    ? analyse.lignes.filter((l) => filtre === "TOUS" || l.verdict === filtre)
+    : [];
+  const aEcrire = analyse
+    ? analyse.resume.nouveaux + (avecEnrichissements ? analyse.resume.enrichissements : 0)
+    : 0;
 
   return (
     <>
       <div className="page-head">
         <div>
           <h1>{t("import.titre")}</h1>
-          <div className="page-sub">{t("import.sousTitre")}</div>
+          <p className="page-sub">{t("import.sousTitreAuto")}</p>
         </div>
-        <Link to="/clients" className="btn btn-ghost">
-          {t("import.voirClients")}
-          <IconArrowRight size={15} />
+        <Link className="btn btn-ghost" to="/clients">
+          {t("import.voirClients")} <IconArrowRight />
         </Link>
       </div>
 
       {error && (
         <div className="alert alert-error">
-          <IconAlert />
-          {error}
+          <IconAlert /> {error}
         </div>
       )}
 
-      {result && (
-        <div className={result.errors.length > 0 ? "alert alert-warn" : "alert alert-success"}>
-          {result.errors.length > 0 ? <IconAlert /> : <IconCheck />}
-          <div>
-            <strong>{t("import.resultat", { importees: result.importedRows, total: result.totalRows })}</strong>
-            {result.errors.length > 0 && (
-              <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
-                {result.errors.slice(0, 8).map((err, i) => (
-                  <li key={i}>{t("import.ligneErreur", { ligne: err.ligne, message: err.message })}</li>
-                ))}
-                {result.errors.length > 8 && <li>{t("import.autresErreurs", { n: result.errors.length - 8 })}</li>}
-              </ul>
+      {/* ----------------------------------------------------- Dépôt */}
+      {!analyse && !resultat && (
+        <div className="card">
+          <div
+            className={`dropzone${drag ? " drag" : ""}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDrag(true);
+            }}
+            onDragLeave={() => setDrag(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDrag(false);
+              const f = e.dataTransfer.files[0];
+              if (f) handleFile(f);
+            }}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <div className="dz-icon">
+              <IconImport />
+            </div>
+            <div className="dz-title">
+              {lecture ? t("import.lectureEnCours") : t("import.deposer")}
+            </div>
+            <p className="dz-text">{t("import.formatsAcceptes")}</p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv,.tsv,.xlsx,.xls,.xlsm,.json,.docx,.pdf,.txt"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleFile(f);
+                e.target.value = "";
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* ------------------------------------------------- Résultat écrit */}
+      {resultat && (
+        <div className="card">
+          <div className="resultat-import">
+            <div className="resultat-tete">
+              <IconCheck /> <h2>{t("import.termine")}</h2>
+            </div>
+            <div className="tuiles">
+              <div className="tuile">
+                <span className="tuile-libelle">{t("import.resCrees")}</span>
+                <strong className="tuile-valeur">{nombre(resultat.crees)}</strong>
+              </div>
+              <div className="tuile">
+                <span className="tuile-libelle">{t("import.resEnrichis")}</span>
+                <strong className="tuile-valeur">{nombre(resultat.enrichis)}</strong>
+              </div>
+              <div className="tuile">
+                <span className="tuile-libelle">{t("import.resIgnores")}</span>
+                <strong className="tuile-valeur">{nombre(resultat.ignores)}</strong>
+              </div>
+            </div>
+            {resultat.erreurs.length > 0 && (
+              <div className="alert alert-warn">
+                <IconAlert /> {t("import.resErreurs", { n: resultat.erreurs.length })}
+              </div>
+            )}
+            <div className="row-actions">
+              <button className="btn btn-primary" onClick={() => setResultat(null)}>
+                {t("import.nouvelImport")}
+              </button>
+              <Link className="btn btn-ghost" to="/clients">
+                {t("import.voirClients")}
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* --------------------------------------------------- Analyse */}
+      {analyse && (
+        <>
+          <div className="card">
+            <div className="card-head">
+              <h2>{analyse.nomFichier}</h2>
+              <span className="tag">{analyse.format}</span>
+            </div>
+
+            <div className="tuiles">
+              <div className="tuile">
+                <span className="tuile-libelle">{t("import.vNOUVEAU")}</span>
+                <strong className="tuile-valeur">{nombre(analyse.resume.nouveaux)}</strong>
+              </div>
+              <div className="tuile">
+                <span className="tuile-libelle">{t("import.vENRICHISSEMENT")}</span>
+                <strong className="tuile-valeur">{nombre(analyse.resume.enrichissements)}</strong>
+              </div>
+              <div className="tuile">
+                <span className="tuile-libelle">{t("import.vIDENTIQUE")}</span>
+                <strong className="tuile-valeur">{nombre(analyse.resume.identiques)}</strong>
+              </div>
+              <div className="tuile">
+                <span className="tuile-libelle">{t("import.vDOUBLON_FICHIER")}</span>
+                <strong className="tuile-valeur">{nombre(analyse.resume.doublonsFichier)}</strong>
+              </div>
+            </div>
+
+            {analyse.resume.emailsGeneriques > 0 && (
+              <div className="alert alert-warn">
+                <IconAlert />
+                <div>
+                  <strong>{t("import.generiquesTitre", { n: analyse.resume.emailsGeneriques })}</strong>
+                  <p className="alert-detail">{t("import.generiquesTexte")}</p>
+                </div>
+              </div>
+            )}
+
+            {analyse.resume.horsPortefeuille > 0 && (
+              <div className="alert alert-info">
+                <IconAlert /> {t("import.horsPortefeuille", { n: analyse.resume.horsPortefeuille })}
+              </div>
+            )}
+
+            {analyse.diagnostics.map((d, i) => (
+              <div key={i} className={`alert alert-${d.niveau === "erreur" ? "error" : d.niveau === "attention" ? "warn" : "info"}`}>
+                <IconAlert /> {t(`import.${d.cle}` as CleTraduction, d.valeurs ?? {})}
+              </div>
+            ))}
+
+            {analyse.lignesSansNom.length > 0 && (
+              <p className="muted">{t("import.lignesSansNom", { n: analyse.lignesSansNom.length })}</p>
+            )}
+
+            {/* Ce que la reconnaissance a décidé, pour relecture. */}
+            {analyse.colonnes && (
+              <details className="depli-colonnes">
+                <summary>{t("import.colonnesReconnues")}</summary>
+                <div className="table-scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>{t("import.colEntete")}</th>
+                        <th>{t("import.colChamp")}</th>
+                        <th>{t("import.colMotif")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {analyse.colonnes.map((c) => (
+                        <tr key={c.entete}>
+                          <td className="td-strong">{c.entete}</td>
+                          <td>
+                            {c.champ ? (
+                              t(`champ.${c.champ}` as CleTraduction)
+                            ) : (
+                              <span className="muted">{t("import.colonneIgnoree")}</span>
+                            )}
+                          </td>
+                          <td>
+                            {c.motif ? (
+                              <span className="pill pill-muted">{t(`import.motif.${c.motif}` as CleTraduction)}</span>
+                            ) : (
+                              ""
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
             )}
           </div>
-        </div>
-      )}
 
-      <div className="card">
-        <div className="steps">
-          <span className="step-num">1</span>
-          <div className="card-title">{t("import.etape1")}</div>
-        </div>
-        <div
-          className={`dropzone${drag ? " drag" : ""}`}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDrag(true);
-          }}
-          onDragLeave={() => setDrag(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDrag(false);
-            const file = e.dataTransfer.files[0];
-            if (file) handleFile(file);
-          }}
-          onClick={() => fileInputRef.current?.click()}
-          style={{ marginTop: 14 }}
-        >
-          <div className="dz-icon">
-            <IconImport size={22} />
-          </div>
-          <div className="dz-title">{t("import.deposer")}</div>
-          <div className="dz-text">{t("import.parcourir")}</div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".csv,.xlsx,.xls,.json"
-            style={{ display: "none" }}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) handleFile(file);
-            }}
-          />
-        </div>
-      </div>
-
-      {preview && (
-        <div className="card">
-          <div className="card-head" style={{ marginBottom: 6 }}>
-            <div>
-              <div className="steps">
-                <span className="step-num">2</span>
-                <div className="card-title">{t("import.etape2")}</div>
-              </div>
-              <div className="card-sub" style={{ marginTop: 6 }}>
-                {t("import.apercu", {
-                  fichier: preview.fileName,
-                  lignes: nombre(preview.totalRows),
-                  mappees: champsMappes,
-                  total: preview.headers.length,
+          {/* --------------------------------------------- Détail ligne à ligne */}
+          <div className="card">
+            <div className="card-head">
+              <h2>{t("import.detail")}</h2>
+              <div className="filtres-pills">
+                <button
+                  className={`pill-filtre${filtre === "TOUS" ? " actif" : ""}`}
+                  onClick={() => setFiltre("TOUS")}
+                >
+                  {t("commun.tous")} ({nombre(analyse.resume.total)})
+                </button>
+                {VERDICTS.map((v) => {
+                  const n = analyse.lignes.filter((l) => l.verdict === v.cle).length;
+                  if (n === 0) return null;
+                  return (
+                    <button
+                      key={v.cle}
+                      className={`pill-filtre${filtre === v.cle ? " actif" : ""}`}
+                      onClick={() => setFiltre(v.cle)}
+                    >
+                      {t(`import.v${v.cle}` as CleTraduction)} ({nombre(n)})
+                    </button>
+                  );
                 })}
               </div>
             </div>
-            <span className="pill pill-brand">{preview.format.toUpperCase()}</span>
-          </div>
 
-          <div style={{ marginTop: 12 }}>
-            {preview.headers.map((header) => (
-              <div className="map-row" key={header}>
-                <span className="map-source" title={header}>
-                  {header}
-                </span>
-                <span className="map-arrow">
-                  <IconArrowRight size={15} />
-                </span>
-                <select
-                  className="input"
-                  value={mapping[header] ?? ""}
-                  onChange={(e) => setMapping((m) => ({ ...m, [header]: e.target.value || null }))}
-                >
-                  <option value="">{t("import.ignorerColonne")}</option>
-                  {preview.clientFields.map((field) => (
-                    <option key={field} value={field}>
-                      {champ(field)}
-                    </option>
+            {analyse.tronque && <p className="muted">{t("import.tronque")}</p>}
+
+            <div className="table-scroll table-haute">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{t("import.colLigne")}</th>
+                    <th>{t("import.colNomTrouve")}</th>
+                    <th>{t("import.colVerdict")}</th>
+                    <th>{t("import.colApport")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lignesVisibles.map((l, i) => (
+                    <tr key={`${l.ligne ?? "p"}-${i}`}>
+                      <td className="num">{l.ligne ?? "-"}</td>
+                      <td className="td-strong td-main">
+                        {l.nom}
+                        {l.emailGenerique && (
+                          <span className="pill pill-warn" title={t("import.generiquesTexte")}>
+                            {l.emailGenerique}
+                          </span>
+                        )}
+                      </td>
+                      <td>
+                        <span className={`pill ${VERDICTS.find((v) => v.cle === l.verdict)?.couleur}`}>
+                          {t(`import.v${l.verdict}` as CleTraduction)}
+                        </span>
+                        {l.existant && l.motif && (
+                          <div className="muted petit">
+                            {t(`import.rapproche.${l.motif}` as CleTraduction)}
+                            {l.existant.proprietaire ? ` (${l.existant.proprietaire})` : ""}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        {l.verdict === "ENRICHISSEMENT" ? (
+                          <ul className="apports">
+                            {l.apports.map((a, j) => (
+                              <li key={j}>
+                                <span className="muted">{t(`champ.${a.champ}` as CleTraduction)}</span>{" "}
+                                {a.nature === "AJOUT" ? (
+                                  <strong>{a.valeurApportee}</strong>
+                                ) : (
+                                  <>
+                                    <s className="muted">{a.valeurActuelle}</s> <strong>{a.valeurApportee}</strong>
+                                    <span className="pill pill-muted">{t("import.divergence")}</span>
+                                  </>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : l.verdict === "NOUVEAU" ? (
+                          <span className="muted petit">
+                            {Object.keys(l.champs).filter((c) => c !== "nom").length > 0
+                              ? t("import.champsRetenus", {
+                                  n: Object.keys(l.champs).filter((c) => c !== "nom").length,
+                                })
+                              : t("import.nomSeul")}
+                          </span>
+                        ) : (
+                          <span className="muted petit">{t("import.rienDeNeuf")}</span>
+                        )}
+                      </td>
+                    </tr>
                   ))}
-                </select>
-              </div>
-            ))}
-          </div>
-
-          {!nomMappe && (
-            <div className="alert alert-warn" style={{ marginTop: 16 }}>
-              <IconAlert />
-              {t("import.nomObligatoire")}
+                </tbody>
+              </table>
             </div>
-          )}
 
-          <div style={{ marginTop: 18, display: "flex", gap: 10 }}>
-            <button className="btn btn-primary" onClick={handleCommit} disabled={importing || !nomMappe}>
-              {importing ? t("import.enCours") : t("import.lancer", { n: nombre(preview.totalRows) })}
-            </button>
-            <button className="btn btn-ghost" onClick={() => setPreview(null)} disabled={importing}>
-              {t("commun.annuler")}
-            </button>
+            <div className="pied-import">
+              {analyse.resume.enrichissements > 0 && (
+                <label className="case">
+                  <input
+                    type="checkbox"
+                    checked={avecEnrichissements}
+                    onChange={(e) => setAvecEnrichissements(e.target.checked)}
+                  />
+                  {t("import.appliquerEnrichissements", { n: analyse.resume.enrichissements })}
+                </label>
+              )}
+              <div className="row-actions">
+                <button className="btn btn-ghost" onClick={() => setAnalyse(null)} disabled={ecriture}>
+                  {t("commun.annuler")}
+                </button>
+                <button className="btn btn-primary" onClick={handleValider} disabled={ecriture || aEcrire === 0}>
+                  {ecriture ? t("import.ecritureEnCours") : t("import.validerN", { n: aEcrire })}
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
+        </>
       )}
 
-      <div className="table-card">
+      {/* ------------------------------------------------ Historique */}
+      <div className="card">
         <div className="card-head">
-          <div>
-            <div className="card-title">{t("import.fichiersTitre")}</div>
-            <div className="card-sub">{t("import.fichiersSousTitre")}</div>
-          </div>
+          <h2>{t("import.fichiersTitre")}</h2>
+          <p className="card-sub">{t("import.fichiersSousTitre")}</p>
         </div>
 
         {files.length === 0 ? (
@@ -319,6 +501,7 @@ export default function ImportPage() {
                               disabled={deletingId === f.id}
                             >
                               {deletingId === f.id ? t("commun.suppression") : t("commun.supprimer")}
+                              <IconTrash />
                             </button>
                           )}
                         </div>

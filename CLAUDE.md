@@ -89,6 +89,42 @@ qu'une seule fiche y est rattachée, administrateur compris : retirer la trace
 du fichier est permis, emporter la base avec elle ne l'est pas. Ne jamais
 remplacer ce refus par une simple confirmation, un `confirm()` se clique.
 
+**Un import n'écrit que ce qui apporte quelque chose.** Chaque fiche lue est
+confrontée à la base avant écriture (`backend/src/lib/rapprochement.ts`), par
+l'adresse mail, la raison sociale normalisée, le numéro, le site, puis le
+domaine de messagerie. Trois issues : créer, compléter une fiche existante avec
+ce qu'elle n'avait pas, ou ne rien faire. Une ligne qui ne dit rien de neuf est
+ignorée, et c'est la règle qui empêche le troisième CIMENCAM.
+
+Deux points à ne pas défaire. Un contact apporté **ne remplace jamais** celui
+qui est en place : on ignore lequel est le bon, et écraser une coordonnée
+vérifiée par celle d'un fichier serait la pire issue, donc la valeur
+divergente rejoint `champsPersonnalises.contactsSupplementaires`. Et l'index
+en mémoire retient les enrichissements au fil de la lecture, sans quoi un
+fichier portant deux fois la même entreprise la complétait sur la première
+ligne puis la recréait sur la seconde, faute de retrouver le numéro qu'il
+venait lui-même d'apporter.
+
+**Les colonnes ne se mappent plus à la main.** L'entête est lue d'abord, mots
+vides retirés, puis mot à mot de gauche à droite parce qu'une entête annonce
+son sujet avant de le qualifier (« Tel du gérant » est un téléphone). Le
+contenu tranche ensuite, et il corrige l'entête pour le courriel et le site
+seulement : une arobase ne trompe pas, un numéro se confond avec un montant en
+francs CFA. Voir `backend/src/lib/extraction/`.
+
+**La lecture reste locale, sans service externe.** Décision de décembre 2026 :
+le portefeuille client ne sort pas de la machine. Cela fixe la limite du
+module, qui lit ce qui est écrit et ne devine pas ce qui est dessiné. Un PDF
+scanné ou une image sont refusés en clair, avec le motif, jamais silencieusement
+vidés. Ne pas ajouter d'appel à une API tierce sans arbitrage de la direction.
+
+**Les adresses de service sont signalées, jamais bloquées.** `contact@`,
+`info@`, `sales@` et leurs variantes n'ouvrent aucune relation commerciale ;
+l'écran le dit au commercial avant qu'il ne prospecte. Elles restent de bonnes
+clés d'identification d'entreprise, le domaine étant propre à la maison, mais
+une adresse chez un fournisseur grand public n'en est pas une : deux sociétés
+partagent parfois la boîte gmail de leur gérant.
+
 **L'import obéit aux mêmes règles que la saisie.** Un compte qui ne voit pas
 toute la base importe dans son seul pays : le pays est réécrit après le
 mapping, sinon la colonne du fichier reprend le dessus et la règle

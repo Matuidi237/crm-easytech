@@ -481,32 +481,89 @@ export type ErreurDoublon = Error & {
   doublon?: { nomExistant: string; motif: "NOM" | "EMAIL"; id: string | null };
 };
 
-export type PreviewResponse = {
-  token: string;
-  fileName: string;
-  format: string;
-  headers: string[];
-  sampleRows: Record<string, unknown>[];
-  totalRows: number;
-  clientFields: string[];
+/* ---------------------------------------------------------------- Import */
+
+export type ChampClient =
+  | "nom" | "adressePhysique" | "ville" | "pays" | "siteWeb" | "emailContact"
+  | "telephone" | "nomContactInterne" | "commercialEnCharge" | "secteurActivite"
+  | "chiffreAffaires" | "notes";
+
+export type Apport = {
+  champ: ChampClient | "emailSupplementaire" | "telephoneSupplementaire";
+  valeurActuelle: string | null;
+  valeurApportee: string;
+  nature: "AJOUT" | "DIVERGENCE";
 };
 
-export async function previewImport(file: File) {
+export type LigneAnalysee = {
+  ligne: number | null;
+  nom: string;
+  verdict: "NOUVEAU" | "ENRICHISSEMENT" | "IDENTIQUE" | "DOUBLON_FICHIER";
+  existant: { id: string; nom: string; proprietaire: string | null; visible: boolean } | null;
+  motif: "EMAIL" | "NOM" | "TELEPHONE" | "SITE" | "DOMAINE" | null;
+  apports: Apport[];
+  emailGenerique: string | null;
+  champs: Partial<Record<ChampClient, string | number>>;
+  emailsSupplementaires: string[];
+  telephonesSupplementaires: string[];
+  extrait?: string;
+};
+
+export type AnalyseImport = {
+  token: string;
+  nomFichier: string;
+  format: string;
+  colonnes: { entete: string; champ: ChampClient | null; motif: "entete" | "contenu" | "deduit" | null }[] | null;
+  diagnostics: { niveau: "info" | "attention" | "erreur"; cle: string; valeurs?: Record<string, string | number> }[];
+  lignesSansNom: number[];
+  resume: {
+    total: number;
+    nouveaux: number;
+    enrichissements: number;
+    identiques: number;
+    doublonsFichier: number;
+    emailsGeneriques: number;
+    divergences: number;
+    horsPortefeuille: number;
+  };
+  lignes: LigneAnalysee[];
+  tronque: boolean;
+};
+
+/** Erreur portant la clé i18n du refus, pour que le message se lise en deux langues. */
+export type ErreurImport = Error & { cle?: string };
+
+export async function analyserImport(file: File): Promise<AnalyseImport> {
   const formData = new FormData();
   formData.append("file", file);
-  const res = await authedFetch("/api/import/preview", { method: "POST", body: formData });
-  if (!res.ok) throw new Error((await res.json()).error ?? "Erreur lors de la lecture du fichier.");
-  return res.json() as Promise<PreviewResponse>;
+  const res = await authedFetch("/api/import/analyse", { method: "POST", body: formData });
+  if (!res.ok) {
+    const corps = await res.json().catch(() => ({}));
+    const e: ErreurImport = new Error(corps.error ?? "Lecture impossible.");
+    e.cle = corps.cle;
+    throw e;
+  }
+  return res.json() as Promise<AnalyseImport>;
 }
 
-export async function commitImport(token: string, mapping: Record<string, string | null>) {
-  const res = await authedFetch("/api/import/commit", {
+export async function validerImport(token: string, appliquerEnrichissements: boolean) {
+  const res = await authedFetch("/api/import/valider", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token, mapping }),
+    body: JSON.stringify({ token, appliquerEnrichissements }),
   });
-  if (!res.ok) throw new Error((await res.json()).error ?? "Erreur lors de l'import.");
-  return res.json() as Promise<{ totalRows: number; importedRows: number; errors: { ligne: number; message: string }[] }>;
+  if (!res.ok) {
+    const corps = await res.json().catch(() => ({}));
+    const e: ErreurImport = new Error(corps.error ?? "Import impossible.");
+    e.cle = corps.error;
+    throw e;
+  }
+  return res.json() as Promise<{
+    crees: number;
+    enrichis: number;
+    ignores: number;
+    erreurs: { ligne: number | null; nom: string; message: string }[];
+  }>;
 }
 
 export type ImportFile = {

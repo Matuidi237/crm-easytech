@@ -11522,3 +11522,136 @@ button.encart:hover .encart-invite {
   justify-content: space-between;
   gap: 12px;
 }
+
+
+/* ------------------------------------------------------------------ Import
+   Ecran de verdict : ce qui entre, ce qui complete, ce qui est ignore.
+   Noms verifies absents de la feuille avant ajout : « replie », « mesure » et
+   « dropzone » etaient deja pris par la barre laterale, les barres de
+   progression et le depot de fichier, et les reemployer ici aurait casse
+   trois ecrans sans rapport. */
+
+.pill-info {
+  background: var(--brand-100);
+  color: var(--brand-700, var(--brand));
+}
+
+.pill-muted {
+  background: var(--surface-2, #f1f3f6);
+  color: var(--text-muted);
+}
+
+.filtres-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pill-filtre {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.pill-filtre:hover {
+  border-color: var(--brand);
+  color: var(--text);
+}
+
+.pill-filtre.actif {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.apports {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.apports li {
+  margin: 0;
+}
+
+.apports .pill {
+  margin-left: 6px;
+}
+
+.petit {
+  font-size: 12.5px;
+}
+
+/* Le detail peut compter trois cents lignes : la hauteur est bornee pour que
+   le bouton d'enregistrement reste atteignable sans parcourir tout le fichier. */
+.table-haute {
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.pied-import {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.case {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.depli-colonnes {
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+
+.depli-colonnes > summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.depli-colonnes[open] > summary {
+  margin-bottom: 10px;
+  color: var(--text);
+}
+
+.resultat-import {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.resultat-tete {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ok, #1a7f4b);
+}
+
+.resultat-tete h2 {
+  margin: 0;
+}
+
+.alert-detail {
+  margin: 4px 0 0;
+  font-size: 13px;
+  opacity: 0.9;
+}

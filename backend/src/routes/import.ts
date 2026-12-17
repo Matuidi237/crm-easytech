@@ -1,20 +1,40 @@
 import { Router } from "express";
 import multer from "multer";
 import { randomUUID } from "node:crypto";
-import { parseUploadedFile } from "../lib/fileParser.js";
 import { prisma } from "../lib/prisma.js";
-import { CLIENT_FIELD_KEYS, type ClientFieldKey } from "../lib/clientFields.js";
-import { canoniserSecteur } from "../lib/secteurs.js";
 import { requirePermission } from "../lib/auth.js";
 import { peut } from "../lib/permissions.js";
+import { ErreurFormat, extraireFiches } from "../lib/extraction/index.js";
+import { rapprocher, type Rapprochement } from "../lib/rapprochement.js";
+import { canoniserSecteur } from "../lib/secteurs.js";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
 
 export const importRouter = Router();
 
-// In-memory store of the last parsed file per upload, keyed by a token.
-// Simple enough for a local single-user tool; avoids re-uploading for the commit step.
-const pendingImports = new Map<string, { headers: string[]; rows: Record<string, unknown>[]; fileName: string; format: string }>();
+/**
+ * Les imports examinés, en attente de validation.
+ *
+ * Gardés en mémoire du processus : le fichier déposé n'est jamais écrit sur
+ * disque, et son contenu ne survit pas à la décision. Une péremption a été
+ * ajoutée en décembre 2026 : la table ne se vidait qu'au redémarrage, si bien
+ * qu'un fichier de vingt mégaoctets déposé puis abandonné y restait des
+ * semaines.
+ */
+const DUREE_EXAMEN = 30 * 60 * 1000;
+type Examen = {
+  nomFichier: string;
+  format: string;
+  rapprochements: Rapprochement[];
+  depose: number;
+  parQui: string;
+};
+const examens = new Map<string, Examen>();
+
+function purger() {
+  const limite = Date.now() - DUREE_EXAMEN;
+  for (const [token, e] of examens) if (e.depose < limite) examens.delete(token);
+}
 
 /**
  * Les lots versés dans la base centrale.
@@ -81,133 +101,249 @@ importRouter.delete("/:id", requirePermission("clients.supprimer"), async (req, 
   }
 });
 
-importRouter.post("/preview", requirePermission("clients.importer"), upload.single("file"), (req, res) => {
-  if (!req.file) {
-    return res.status(400).json({ error: "Aucun fichier reçu." });
-  }
+/**
+ * Lire le fichier, le confronter à la base, et rendre son verdict.
+ *
+ * Rien n'est écrit ici. L'écran qui suit montre ce qui entrera, ce qui
+ * complétera une fiche existante et ce qui sera ignoré faute d'apporter quoi
+ * que ce soit. Le commercial n'associe plus aucune colonne : la reconnaissance
+ * se fait sur l'entête puis sur le contenu.
+ */
+/**
+ * Le nom du fichier, lisible.
+ *
+ * multer rend « originalname » octet par octet, sans l'interpréter : un nom
+ * accentué envoyé en UTF-8 par le navigateur arrivait « Base de donnÃ©e
+ * Nigeria.xlsx » et restait ainsi dans l'historique des imports. On relit donc
+ * ces octets comme de l'UTF-8, et on garde le nom d'origine si la relecture
+ * n'a rien amélioré, pour ne pas abîmer un nom déjà correct.
+ */
+function nomLisible(brut: string): string {
+  const relu = Buffer.from(brut, "latin1").toString("utf8");
+  return relu.includes("�") ? brut : relu;
+}
 
+importRouter.post("/analyse", requirePermission("clients.importer"), upload.single("file"), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: "Aucun fichier reçu." });
+  purger();
+
+  const nomFichier = nomLisible(req.file.originalname);
+
+  let extraction;
   try {
-    const { headers, rows } = parseUploadedFile(req.file.buffer, req.file.originalname, req.file.mimetype);
-    const token = randomUUID();
-    const format = req.file.originalname.split(".").pop() ?? "inconnu";
-    pendingImports.set(token, { headers, rows, fileName: req.file.originalname, format });
-
-    res.json({
-      token,
-      fileName: req.file.originalname,
-      format,
-      headers,
-      sampleRows: rows.slice(0, 10),
-      totalRows: rows.length,
-      clientFields: CLIENT_FIELD_KEYS,
-    });
+    extraction = await extraireFiches(req.file.buffer, nomFichier, req.file.mimetype);
   } catch (err) {
-    res.status(400).json({ error: "Impossible de lire le fichier. Vérifiez le format (CSV, XLSX ou JSON).", details: String(err) });
+    if (err instanceof ErreurFormat) {
+      return res.status(415).json({ error: "FORMAT_NON_LU", cle: err.cle });
+    }
+    return res.status(400).json({ error: "LECTURE_IMPOSSIBLE", details: String(err) });
   }
+
+  const voitTout = peut(req.utilisateur!.role, "clients.voirTous");
+  const rapprochements = await rapprocher(extraction.fiches, req.utilisateur!, voitTout);
+
+  /* Un commercial ne vend que dans son pays, et l'écriture rattachera donc
+     toutes ces fiches au sien. Le dire avant plutôt qu'après : importer un
+     fichier camerounais quand on couvre le Nigeria est une erreur de fichier,
+     et elle se voit à ce moment-là, pas une fois la base remplie. */
+  if (!voitTout && extraction.fiches.length > 0) {
+    const moi = await prisma.utilisateur.findUnique({
+      where: { id: req.utilisateur!.id },
+      select: { pays: true },
+    });
+    if (moi?.pays) {
+      extraction.diagnostics.push({
+        niveau: "attention",
+        cle: "extraction.paysImpose",
+        valeurs: { pays: moi.pays },
+      });
+    }
+  }
+
+  const token = randomUUID();
+  examens.set(token, {
+    nomFichier,
+    format: extraction.format,
+    rapprochements,
+    depose: Date.now(),
+    parQui: req.utilisateur!.id,
+  });
+
+  res.json({
+    token,
+    nomFichier,
+    format: extraction.format,
+    colonnes: extraction.colonnes ?? null,
+    diagnostics: extraction.diagnostics,
+    lignesSansNom: extraction.lignesSansNom,
+    resume: resumer(rapprochements),
+    /* Le détail est plafonné : un fichier de plusieurs milliers de lignes
+       rendrait la réponse illisible autant qu'énorme. Le résumé, lui, porte
+       sur la totalité. */
+    lignes: rapprochements.slice(0, 300),
+    tronque: rapprochements.length > 300,
+  });
 });
 
-importRouter.post("/commit", requirePermission("clients.importer"), async (req, res) => {
-  const { token, mapping } = req.body as { token: string; mapping: Record<string, ClientFieldKey | null> };
+function resumer(r: Rapprochement[]) {
+  return {
+    total: r.length,
+    nouveaux: r.filter((x) => x.verdict === "NOUVEAU").length,
+    enrichissements: r.filter((x) => x.verdict === "ENRICHISSEMENT").length,
+    identiques: r.filter((x) => x.verdict === "IDENTIQUE").length,
+    doublonsFichier: r.filter((x) => x.verdict === "DOUBLON_FICHIER").length,
+    emailsGeneriques: r.filter((x) => x.emailGenerique).length,
+    divergences: r.filter((x) => x.apports.some((a) => a.nature === "DIVERGENCE")).length,
+    horsPortefeuille: r.filter((x) => x.existant && !x.existant.visible).length,
+  };
+}
 
-  const pending = pendingImports.get(token);
-  if (!pending) {
-    return res.status(404).json({ error: "Session d'import expirée. Merci de réimporter le fichier." });
+/** Les champs qu'un apport peut remplir directement sur la fiche existante. */
+const CHAMPS_REMPLISSABLES = new Set([
+  "adressePhysique", "ville", "pays", "siteWeb", "emailContact", "telephone",
+  "nomContactInterne", "secteurActivite", "notes",
+]);
+
+importRouter.post("/valider", requirePermission("clients.importer"), async (req, res) => {
+  const { token, appliquerEnrichissements = true } = req.body as {
+    token: string;
+    appliquerEnrichissements?: boolean;
+  };
+
+  purger();
+  const examen = examens.get(token);
+  if (!examen) {
+    return res.status(404).json({ error: "EXAMEN_EXPIRE" });
+  }
+  if (examen.parQui !== req.utilisateur!.id) {
+    // Le jeton est le seul secret : il ne doit servir qu'à celui qui a déposé.
+    return res.status(403).json({ error: "Cet examen appartient à un autre compte." });
   }
 
-  const nomSourceHeader = Object.entries(mapping).find(([, field]) => field === "nom")?.[0];
-  if (!nomSourceHeader) {
-    return res.status(400).json({ error: "Le champ 'Nom du client' doit être mappé." });
-  }
-
-  /* Le pays du compte, quand il ne voit pas toute la base : l'import versait
-     dans la base centrale des fiches de n'importe quel territoire, alors que
-     la saisie manuelle impose depuis décembre 2026 le pays du commercial. La
-     règle ne vaut rien si le fichier la contourne par le volume. */
   const moi = await prisma.utilisateur.findUnique({
     where: { id: req.utilisateur!.id },
     select: { pays: true, nomComplet: true },
   });
   const paysImpose = peut(req.utilisateur!.role, "clients.voirTous") ? null : moi?.pays ?? null;
 
-  const importJob = await prisma.importJob.create({
+  const aEcrire = examen.rapprochements.filter(
+    (r) => r.verdict === "NOUVEAU" || (appliquerEnrichissements && r.verdict === "ENRICHISSEMENT")
+  );
+
+  const lot = await prisma.importJob.create({
     data: {
-      nomFichier: pending.fileName,
-      formatSource: pending.format,
-      nbLignesTotal: pending.rows.length,
+      nomFichier: examen.nomFichier,
+      formatSource: examen.format,
+      nbLignesTotal: examen.rapprochements.length,
       nbLignesImportees: 0,
       nbErreurs: 0,
-      mappingUtilise: mapping,
+      mappingUtilise: { reconnaissanceAutomatique: true },
       importeParId: req.utilisateur!.id,
       importeParNom: moi?.nomComplet ?? null,
     },
   });
 
-  const erreurs: { ligne: number; message: string }[] = [];
-  let nbImportees = 0;
-  let secteursRegroupes = 0;
+  const erreurs: { ligne: number | null; nom: string; message: string }[] = [];
+  let crees = 0;
+  let enrichis = 0;
 
-  for (let i = 0; i < pending.rows.length; i++) {
-    const row = pending.rows[i];
-    // Le compte qui importe devient propriétaire des fiches créées : un
-    // commercial retrouve ainsi ses propres prospects dans son périmètre.
-    const clientData: Record<string, unknown> = {
-      importJobId: importJob.id,
-      proprietaireId: req.utilisateur!.id,
-    };
-
-    for (const [sourceHeader, targetField] of Object.entries(mapping)) {
-      if (!targetField) continue;
-      let value = row[sourceHeader];
-      if (value === undefined || value === null || value === "") continue;
-
-      if (targetField === "chiffreAffaires") {
-        const num = typeof value === "number" ? value : parseFloat(String(value).replace(/[^\d.,-]/g, "").replace(",", "."));
-        if (!isNaN(num)) clientData.chiffreAffaires = num;
-        continue;
-      }
-
-      // Les secteurs sont ramenés à la taxonomie de l'ERP : sans ça, chaque
-      // fichier apporte son propre vocabulaire et le ciblage devient inutilisable.
-      if (targetField === "secteurActivite") {
-        const brut = String(value).trim();
-        const canonique = canoniserSecteur(brut);
-        if (canonique) {
-          if (canonique !== brut) secteursRegroupes++;
-          clientData.secteurActivite = canonique;
-        }
-        continue;
-      }
-
-      clientData[targetField] = String(value).trim();
-    }
-
-    if (!clientData.nom) {
-      erreurs.push({ ligne: i + 2, message: "Nom du client manquant." });
-      continue;
-    }
-
-    // Après le mapping, pour que le pays du fichier ne reprenne pas le dessus.
-    if (paysImpose) clientData.pays = paysImpose;
-
+  for (const r of aEcrire) {
     try {
-      await prisma.client.create({ data: clientData as never });
-      nbImportees++;
+      if (r.verdict === "NOUVEAU") {
+        const donnees: Record<string, unknown> = {
+          importJobId: lot.id,
+          proprietaireId: req.utilisateur!.id,
+          nom: r.nom,
+        };
+        for (const [champ, valeur] of Object.entries(r.champs)) {
+          if (champ === "nom") continue;
+          if (champ === "chiffreAffaires") {
+            donnees.chiffreAffaires = valeur;
+            continue;
+          }
+          if (champ === "secteurActivite") {
+            const canonique = canoniserSecteur(String(valeur));
+            if (canonique) donnees.secteurActivite = canonique;
+            continue;
+          }
+          donnees[champ] = valeur;
+        }
+        // Après le reste, pour que le pays du fichier ne reprenne pas le dessus.
+        if (paysImpose) donnees.pays = paysImpose;
+
+        const supplementaires = [...r.emailsSupplementaires, ...r.telephonesSupplementaires];
+        if (supplementaires.length) donnees.champsPersonnalises = { contactsSupplementaires: supplementaires };
+
+        await prisma.client.create({ data: donnees as never });
+        crees++;
+        continue;
+      }
+
+      // Enrichissement d'une fiche existante.
+      const majs: Record<string, unknown> = {};
+      const nouveauxContacts: string[] = [];
+
+      for (const a of r.apports) {
+        if (a.nature === "AJOUT" && CHAMPS_REMPLISSABLES.has(String(a.champ))) {
+          if (a.champ === "secteurActivite") {
+            const c = canoniserSecteur(a.valeurApportee);
+            if (c) majs.secteurActivite = c;
+          } else if (a.champ === "pays" && paysImpose) {
+            /* Un commercial ne rattache pas une fiche à un autre territoire,
+               même en complétant un champ resté vide. */
+            majs.pays = paysImpose;
+          } else {
+            majs[a.champ] = a.valeurApportee;
+          }
+          continue;
+        }
+
+        /* Un contact de plus ne remplace jamais celui qui est en place : on ne
+           sait pas lequel est le bon, et effacer une coordonnée vérifiée pour
+           la remplacer par celle d'un fichier serait la pire des issues. */
+        if (a.champ === "emailSupplementaire" || a.champ === "telephoneSupplementaire") {
+          nouveauxContacts.push(a.valeurApportee);
+        } else if (a.nature === "DIVERGENCE" && (a.champ === "emailContact" || a.champ === "telephone")) {
+          nouveauxContacts.push(a.valeurApportee);
+        } else if (a.nature === "DIVERGENCE" && a.champ === "notes") {
+          majs.notes = `${a.valeurActuelle}\n${a.valeurApportee}`;
+        }
+      }
+
+      if (nouveauxContacts.length) {
+        const actuel = await prisma.client.findUnique({
+          where: { id: r.existant!.id },
+          select: { champsPersonnalises: true },
+        });
+        const perso = (actuel?.champsPersonnalises as Record<string, unknown> | null) ?? {};
+        const deja = Array.isArray(perso.contactsSupplementaires) ? (perso.contactsSupplementaires as string[]) : [];
+        majs.champsPersonnalises = {
+          ...perso,
+          contactsSupplementaires: [...deja, ...nouveauxContacts],
+        };
+      }
+
+      if (Object.keys(majs).length > 0) {
+        await prisma.client.update({ where: { id: r.existant!.id }, data: majs });
+        enrichis++;
+      }
     } catch (err) {
-      erreurs.push({ ligne: i + 2, message: String(err) });
+      erreurs.push({ ligne: r.ligne, nom: r.nom, message: String(err) });
     }
   }
 
   await prisma.importJob.update({
-    where: { id: importJob.id },
-    data: { nbLignesImportees: nbImportees, nbErreurs: erreurs.length, erreurs },
+    where: { id: lot.id },
+    data: { nbLignesImportees: crees, nbErreurs: erreurs.length, erreurs },
   });
 
-  pendingImports.delete(token);
+  examens.delete(token);
 
   res.json({
-    totalRows: pending.rows.length,
-    importedRows: nbImportees,
-    secteursRegroupes,
-    errors: erreurs,
+    crees,
+    enrichis,
+    ignores: examen.rapprochements.length - crees - enrichis - erreurs.length,
+    erreurs,
+    resume: resumer(examen.rapprochements),
   });
 });
