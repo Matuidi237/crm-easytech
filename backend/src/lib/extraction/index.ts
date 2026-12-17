@@ -1,6 +1,7 @@
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
 import { fichesDepuisTableau, reconnaitreColonnes } from "./tabulaire.js";
+import { ressembleAUnNomEntreprise } from "./motifs.js";
 import { fichesDepuisTexte, tableauxDepuisHtml } from "./texte.js";
 import type { Diagnostic, Extraction, FicheCandidate } from "./types.js";
 
@@ -56,23 +57,42 @@ export async function extraireFiches(
     })).filter((f) => f.rows.length > 0);
 
     if (parFeuille.length === 0) return vide("xlsx", diagnostics);
-    if (parFeuille.length > 1) {
-      diagnostics.push({
-        niveau: "info",
-        cle: "extraction.plusieursFeuilles",
-        valeurs: { n: parFeuille.length },
-      });
-    }
 
     const fiches: FicheCandidate[] = [];
     const lignesSansNom: number[] = [];
     let colonnes: Extraction["colonnes"];
+    let retenues = 0;
+    let ecartees = 0;
+
     for (const feuille of parFeuille) {
       const headers = [...new Set(feuille.rows.flatMap((r) => Object.keys(r)))];
       const part = depuisTableau("xlsx", headers, feuille.rows, []);
+
+      /* Un classeur porte souvent un onglet « Instructions », « Légende » ou
+         « Récapitulatif » à côté de sa liste. Ses lignes ont une première
+         colonne textuelle, donc elles passaient pour des raisons sociales et
+         chaque phrase de la notice devenait un client. Une feuille n'est
+         retenue que si ses noms ressemblent vraiment à des entreprises.
+         Le contrôle ne vaut que pour les classeurs à plusieurs feuilles :
+         sur une feuille unique, mieux vaut tout proposer et laisser l'écran
+         montrer ce qui en sort. */
+      if (parFeuille.length > 1 && !ressembleAUneListeDeClients(part.fiches)) {
+        ecartees++;
+        continue;
+      }
+
+      retenues++;
       fiches.push(...part.fiches);
       lignesSansNom.push(...part.lignesSansNom);
       colonnes ??= part.colonnes;
+    }
+
+    if (parFeuille.length > 1) {
+      diagnostics.push({
+        niveau: "info",
+        cle: ecartees > 0 ? "extraction.feuillesEcartees" : "extraction.plusieursFeuilles",
+        valeurs: { n: retenues, ecartees },
+      });
     }
     return { format: "xlsx", fiches, diagnostics, colonnes, lignesSansNom };
   }
@@ -121,6 +141,23 @@ export async function extraireFiches(
   }
 
   throw new ErreurFormat("format.inconnu");
+}
+
+/**
+ * Cette feuille est-elle une liste de clients, ou autre chose ?
+ *
+ * Le juge est la raison sociale : une liste d'entreprises en porte de vraies,
+ * une notice ou un tableau de totaux porte des phrases et des libellés. La
+ * moitié suffit, pour ne pas écarter une liste qui compte quelques intitulés
+ * inhabituels.
+ */
+function ressembleAUneListeDeClients(fiches: FicheCandidate[]): boolean {
+  if (fiches.length === 0) return false;
+  const vraisNoms = fiches.filter((f) => ressembleAUnNomEntreprise(String(f.champs.nom ?? ""))).length;
+  if (vraisNoms / fiches.length < 0.5) return false;
+  /* Une liste de clients porte au moins une coordonnée quelque part. Une
+     colonne de libellés sans le moindre contact n'est pas un portefeuille. */
+  return fiches.some((f) => Object.keys(f.champs).some((c) => c !== "nom"));
 }
 
 export class ErreurFormat extends Error {

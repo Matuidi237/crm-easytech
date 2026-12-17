@@ -125,9 +125,22 @@ export default function ImportPage() {
           <h1>{t("import.titre")}</h1>
           <p className="page-sub">{t("import.sousTitreAuto")}</p>
         </div>
-        <Link className="btn btn-ghost" to="/clients">
-          {t("import.voirClients")} <IconArrowRight />
-        </Link>
+        <div className="row-actions">
+          {/* Servi depuis « public », donc pas de route ni de génération à la
+              volée : le classeur est fabriqué une fois par
+              « node scripts/modele-import.mjs » et versionné avec le reste. */}
+          <a
+            className="btn btn-ghost"
+            href="/modele-clients-easytech.xlsx"
+            download
+            title={t("import.modeleAide")}
+          >
+            {t("import.modele")}
+          </a>
+          <Link className="btn btn-ghost" to="/clients">
+            {t("import.voirClients")} <IconArrowRight />
+          </Link>
+        </div>
       </div>
 
       {error && (

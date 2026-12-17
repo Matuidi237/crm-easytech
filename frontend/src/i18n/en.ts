@@ -244,6 +244,11 @@ export const en: Record<keyof typeof fr, string> = {
     "Document without columns: {n} record(s) were reconstructed from the contact details found in the text. Please review them before saving.",
   "import.extraction.proseSansContact":
     "No email address or phone number was found in this document. There is nothing to take from it.",
+  "import.extraction.feuillesEcartees":
+    "{n} sheet(s) read. {ecartees} sheet(s) set aside: they hold no list of companies, for instance a set of instructions or a summary.",
+  "import.modele": "Download the template",
+  "import.modeleAide":
+    "A sample workbook, with its instructions. Your file does not have to look like it, the tool recognises the columns on its own.",
   "import.extraction.paysImpose":
     "You only sell in your own territory: all these records will be attached to {pays}, whatever country the file states.",
   "import.extraction.fichierVide": "The file contains no data.",

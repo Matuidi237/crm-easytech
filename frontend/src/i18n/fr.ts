@@ -244,6 +244,11 @@ export const fr = {
     "Document sans colonnes : {n} fiche(s) ont été reconstituées à partir des coordonnées trouvées dans le texte. Relisez-les avant d'enregistrer.",
   "import.extraction.proseSansContact":
     "Aucune adresse mail ni numéro de téléphone n'a été trouvé dans ce document. Il n'y a rien à en tirer.",
+  "import.extraction.feuillesEcartees":
+    "{n} feuille(s) lue(s). {ecartees} feuille(s) écartée(s) : elles ne contiennent pas de liste d'entreprises, par exemple un mode d'emploi ou un récapitulatif.",
+  "import.modele": "Télécharger le modèle",
+  "import.modeleAide":
+    "Un classeur d'exemple, avec son mode d'emploi. Votre fichier n'a pas besoin d'y ressembler, l'outil reconnaît les colonnes tout seul.",
   "import.extraction.paysImpose":
     "Vous ne vendez que sur votre territoire : toutes ces fiches seront rattachées au pays {pays}, quel que soit le pays indiqué dans le fichier.",
   "import.extraction.fichierVide": "Le fichier ne contient aucune donnée.",
