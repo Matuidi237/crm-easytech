@@ -214,13 +214,18 @@ function vide(format: string, diagnostics: Diagnostic[]): Extraction {
 /** Texte d'un PDF natif, page par page, via le moteur de Mozilla. */
 async function texteDuPdf(buffer: Buffer): Promise<string> {
   const pdfjs: any = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const doc = await pdfjs.getDocument({
+  /* La tâche de chargement est gardée : c'est elle qui porte destroy(), et non
+     le document résolu. Appeler doc.destroy() levait « doc.destroy is not a
+     function » APRÈS que tout le texte ait été lu, et un PDF parfaitement
+     lisible repartait en erreur technique. */
+  const tache = pdfjs.getDocument({
     data: new Uint8Array(buffer),
     // Un PDF importé est une donnée, pas un programme : ni polices distantes,
     // ni exécution de ce qu'il transporte.
     isEvalSupported: false,
     disableFontFace: true,
-  }).promise;
+  });
+  const doc = await tache.promise;
 
   const pages: string[] = [];
   for (let i = 1; i <= doc.numPages; i++) {
@@ -236,12 +241,30 @@ async function texteDuPdf(buffer: Buffer): Promise<string> {
       if (!parLigne.has(y)) parLigne.set(y, []);
       parLigne.get(y)!.push(item.str);
     }
-    const lignes = [...parLigne.entries()]
-      .sort((a, b) => b[0] - a[0])
-      .map(([, mots]) => mots.join(" ").replace(/\s+/g, " ").trim());
+    /* Un PDF n'a pas de ligne vide : le blanc entre deux paragraphes est une
+       absence, pas un caractère. Sans cette reconstitution, un annuaire de
+       trois entreprises arrivait en un seul bloc et ne donnait qu'une fiche,
+       dont le nom était le titre du document. L'écart vertical courant sert
+       d'étalon : au-delà de la moitié en plus, le document a change de sujet. */
+    const rangs = [...parLigne.entries()].sort((a, b) => b[0] - a[0]);
+    const ecarts = rangs.slice(1).map(([y], i) => rangs[i][0] - y);
+    const tries = [...ecarts].sort((a, b) => a - b);
+    const interligne = tries.length ? tries[Math.floor(tries.length / 2)] : 0;
+
+    const lignes: string[] = [];
+    rangs.forEach(([y, mots], i) => {
+      if (i > 0 && interligne > 0 && rangs[i - 1][0] - y > interligne * 1.5) lignes.push("");
+      lignes.push(mots.join(" ").replace(/\s+/g, " ").trim());
+    });
     pages.push(lignes.join("\n"));
     page.cleanup();
   }
-  await doc.destroy();
+  /* La libération est du ménage : si elle échoue, le texte est déjà lu et
+     l'import doit aboutir. Une erreur ici ne regarde pas le commercial. */
+  try {
+    await tache.destroy();
+  } catch {
+    /* sans effet sur le résultat */
+  }
   return pages.join("\n\n");
 }
