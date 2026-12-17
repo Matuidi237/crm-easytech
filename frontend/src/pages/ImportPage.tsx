@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ImportFile, PreviewResponse, commitImport, deleteImportFile, fetchImportFiles, previewImport } from "../api";
+import { useAuth } from "../AuthContext";
 import { useLangue, type CleTraduction } from "../i18n";
 import { fr } from "../i18n/fr";
 import { en } from "../i18n/en";
@@ -38,6 +39,11 @@ function guessMapping(
 
 export default function ImportPage() {
   const { t, nombre, dateHeure } = useLangue();
+  const { peut } = useAuth();
+  /* Le lot ne se retire que vide : ses fiches partiraient en cascade, et la
+     base client est centrale. Voir la route DELETE /api/import/:id. */
+  const peutRetirerUnLot = peut("clients.supprimer");
+  const voitToutLeMonde = peut("clients.voirTous");
   const champ = (f: string) => t(`champ.${f}` as CleTraduction);
   const champToutesLangues = (f: string) => [fr[`champ.${f}` as keyof typeof fr], en[`champ.${f}` as keyof typeof en]];
 
@@ -264,11 +270,12 @@ export default function ImportPage() {
               <thead>
                 <tr>
                   <th>{t("import.colFichier")}</th>
+                  {voitToutLeMonde && <th>{t("import.colImportePar")}</th>}
                   <th>{t("import.colImporteLe")}</th>
                   <th>{t("import.colClientsActuels")}</th>
                   <th>{t("import.colLignes")}</th>
                   <th>{t("import.colErreurs")}</th>
-                  <th className="col-actions" />
+                  {peutRetirerUnLot && <th className="col-actions" />}
                 </tr>
               </thead>
               <tbody>
@@ -277,6 +284,11 @@ export default function ImportPage() {
                     <td className="td-strong td-main">
                       {f.nomFichier} <span className="tag">{f.formatSource}</span>
                     </td>
+                    {voitToutLeMonde && (
+                      <td data-label={t("import.colImportePar")}>
+                        {f.importeParNom ?? <span className="muted">{t("commun.inconnu")}</span>}
+                      </td>
+                    )}
                     <td data-label={t("import.colImporteLe")}>{dateHeure(f.createdAt)}</td>
                     <td className="num" data-label={t("import.colClientsActuels")}>
                       {nombre(f.nbClientsActuels)}
@@ -291,17 +303,27 @@ export default function ImportPage() {
                         <span className="pill pill-warn">{f.nbErreurs}</span>
                       )}
                     </td>
-                    <td className="col-actions">
-                      <div className="row-actions">
-                        <button
-                          className="link-action danger"
-                          onClick={() => handleDeleteFile(f)}
-                          disabled={deletingId === f.id}
-                        >
-                          {deletingId === f.id ? t("commun.suppression") : t("commun.supprimer")}
-                        </button>
-                      </div>
-                    </td>
+                    {peutRetirerUnLot && (
+                      <td className="col-actions">
+                        <div className="row-actions">
+                          {f.nbClientsActuels > 0 ? (
+                            /* Le serveur refuse de toute façon : le dire ici évite
+                               de faire croire que le geste est possible. */
+                            <span className="muted" title={t("import.lotNonVideAide")}>
+                              {t("import.lotNonVide")}
+                            </span>
+                          ) : (
+                            <button
+                              className="link-action danger"
+                              onClick={() => handleDeleteFile(f)}
+                              disabled={deletingId === f.id}
+                            >
+                              {deletingId === f.id ? t("commun.suppression") : t("commun.supprimer")}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

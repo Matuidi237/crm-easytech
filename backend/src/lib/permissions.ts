@@ -129,6 +129,13 @@ const MATRICE_PAR_DEFAUT: Record<RoleUtilisateur, Permission[]> = {
   /**
    * Voit toute la base et distribue les accès à ses commerciaux.
    *
+   * Il ne supprime rien, depuis décembre 2026. La base client est centrale :
+   * ce qu'un commercial y verse appartient à l'entreprise, et la retirer n'est
+   * pas un geste d'encadrement. La suppression d'une fiche est définitive, et
+   * celle d'un lot d'import emporte en cascade toutes les fiches qu'il a
+   * créées. Seule la direction en répond. Il garde l'import, la consultation
+   * entière et la correction : alimenter et rectifier, jamais retrancher.
+   *
    * Il n'administre PAS les comptes : il détenait « utilisateurs.gerer »
    * uniquement parce que cette capacité commandait aussi le droit de fixer un
    * objectif à un membre de son équipe, ce qui lui ouvrait l'écran des comptes
@@ -139,7 +146,6 @@ const MATRICE_PAR_DEFAUT: Record<RoleUtilisateur, Permission[]> = {
     "clients.voirTous",
     "clients.creer",
     "clients.modifier",
-    "clients.supprimer",
     "clients.importer",
     "clients.coordonnees",
     "acces.accorder",

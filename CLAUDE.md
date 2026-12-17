@@ -72,6 +72,31 @@ qui est exactement le problème qu'on vient de résoudre. Et `commissionDe()`
 prend un nombre : le compilateur ne distinguera jamais une assiette d'une
 marge, c'est à la relecture de le faire.
 
+**La base client est centrale, et la force de vente n'en retranche rien.** Le
+commercial et son responsable créent, importent, corrigent et consultent ; ni
+l'un ni l'autre ne supprime, et ni l'un ni l'autre n'exporte. Ce qu'un
+commercial verse dans la base appartient à l'entreprise, pas à lui : c'est la
+même raison qui ferme l'export, un portefeuille partant avec son détenteur le
+jour où celui-ci change d'employeur. La suppression reste à la direction, et
+elle est définitive puisqu'il n'existe aucune corbeille.
+
+Conséquence structurelle à ne pas défaire : `ImportJob.clients` est en
+**cascade**. Supprimer un lot d'import effaçait donc toutes les fiches qu'il
+avait versées, en silence et sans retour, alors que l'écran laissait croire
+qu'on rangeait un historique de fichiers. Les trois lots de la base de
+démonstration en portent 875, 411 et 328. La route refuse désormais tant
+qu'une seule fiche y est rattachée, administrateur compris : retirer la trace
+du fichier est permis, emporter la base avec elle ne l'est pas. Ne jamais
+remplacer ce refus par une simple confirmation, un `confirm()` se clique.
+
+**L'import obéit aux mêmes règles que la saisie.** Un compte qui ne voit pas
+toute la base importe dans son seul pays : le pays est réécrit après le
+mapping, sinon la colonne du fichier reprend le dessus et la règle
+territoriale se contourne par le volume. Le lot garde son auteur
+(`importeParId`, `importeParNom`), sans quoi la liste des imports ne peut pas
+être cloisonnée : elle a longtemps montré à tout compte connecté les noms de
+fichiers de tous les autres.
+
 **Un coût absent n'est pas un coût nul.** Le commercial enregistre une commande
 validée dans Zoho et ne connaît pas le prix d'achat ; la direction le renseigne
 ensuite. Tant qu'il manque, la vente compte dans le chiffre d'affaires, dans

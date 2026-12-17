@@ -65,6 +65,16 @@ model ImportJob {
   erreurs      Json?
   createdAt    DateTime @default(now())
   clients      Client[]
+
+  /// Qui a versé ce lot dans la base centrale. Sans cet auteur, la liste des
+  /// imports ne pouvait pas être cloisonnée : tout compte connecté y lisait
+  /// les fichiers de tous les autres. Le nom est recopié pour que l'historique
+  /// survive à la suppression du compte, comme ailleurs dans le schéma.
+  importePar     Utilisateur? @relation("Imports", fields: [importeParId], references: [id], onDelete: SetNull)
+  importeParId   String?
+  importeParNom  String?
+
+  @@index([importeParId])
 }
 
 /// Hiérarchie de privilèges. Les capacités réelles de chaque rôle sont
@@ -171,6 +181,7 @@ model Utilisateur {
   accesAccordes   AccesClient[] @relation("Beneficiaire")
   ventes          Vente[]       @relation("Vendeur")
   projets         Projet[]      @relation("ChefDeProjet")
+  imports         ImportJob[]   @relation("Imports")
 
   @@index([responsableId])
 }

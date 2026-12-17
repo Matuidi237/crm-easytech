@@ -27,6 +27,7 @@ export const en: Record<keyof typeof fr, string> = {
   "commun.ouvrir": "Open",
   "commun.total": "Total:",
   "commun.aucun": "None",
+  "commun.inconnu": "Unknown",
   "commun.jamais": "Never",
   "commun.vide": "-",
   "commun.oui": "Yes",
@@ -199,16 +200,20 @@ export const en: Record<keyof typeof fr, string> = {
   "import.ligneErreur": "Row {ligne}: {message}",
   "import.autresErreurs": "… and {n} more.",
   "import.fichiersTitre": "Imported files",
-  "import.fichiersSousTitre": "Deleting a file also removes the clients that came from it.",
+  "import.fichiersSousTitre": "Records added to the central database stay there, even when the file's trace is removed.",
   "import.aucunFichierTitre": "No file imported",
   "import.aucunFichierTexte": "The files you import will appear here, with the number of clients they produced.",
   "import.colFichier": "File",
+  "import.colImportePar": "Imported by",
   "import.colImporteLe": "Imported on",
   "import.colClientsActuels": "Current clients",
   "import.colLignes": "Rows",
   "import.colErreurs": "Errors",
   "import.confirmerSuppression":
-    "Delete \"{fichier}\"? The {n} client(s) imported from this file will be deleted as well.",
+    "Remove \"{fichier}\" from this list? The file no longer holds any record, only its trace disappears.",
+  "import.lotNonVide": "Records attached",
+  "import.lotNonVideAide":
+    "This file added records to the central database. They belong to the company and are deleted one by one from the portfolio, never in bulk.",
 
   /* ------------------------------------------------------- Client fields */
   "champ.nom": "Client name",

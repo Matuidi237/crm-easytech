@@ -27,6 +27,7 @@ export const fr = {
   "commun.ouvrir": "Ouvrir",
   "commun.total": "Total :",
   "commun.aucun": "Aucune",
+  "commun.inconnu": "Inconnu",
   "commun.jamais": "Jamais",
   "commun.vide": "-",
   "commun.oui": "Oui",
@@ -199,17 +200,21 @@ export const fr = {
   "import.ligneErreur": "Ligne {ligne} : {message}",
   "import.autresErreurs": "… et {n} autres.",
   "import.fichiersTitre": "Fichiers importés",
-  "import.fichiersSousTitre": "Supprimer un fichier retire aussi les clients qui en proviennent.",
+  "import.fichiersSousTitre": "Les fiches versées dans la base centrale y restent, même si la trace du fichier est retirée.",
   "import.aucunFichierTitre": "Aucun fichier importé",
   "import.aucunFichierTexte":
     "Les fichiers que vous importez apparaîtront ici, avec le nombre de clients qui en découlent.",
   "import.colFichier": "Fichier",
+  "import.colImportePar": "Importé par",
   "import.colImporteLe": "Importé le",
   "import.colClientsActuels": "Clients actuels",
   "import.colLignes": "Lignes",
   "import.colErreurs": "Erreurs",
   "import.confirmerSuppression":
-    "Supprimer « {fichier} » ? Les {n} client(s) importés depuis ce fichier seront également supprimés.",
+    "Retirer « {fichier} » de cette liste ? Le fichier ne porte plus aucune fiche, seule sa trace disparaît.",
+  "import.lotNonVide": "Fiches rattachées",
+  "import.lotNonVideAide":
+    "Ce fichier a versé des fiches dans la base centrale. Elles appartiennent à l'entreprise et se suppriment une par une depuis le portefeuille, jamais en bloc.",
 
   /* ---------------------------------------------------- Champs client */
   "champ.nom": "Nom du client",

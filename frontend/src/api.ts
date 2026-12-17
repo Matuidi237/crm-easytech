@@ -517,6 +517,7 @@ export type ImportFile = {
   nbLignesImportees: number;
   nbErreurs: number;
   nbClientsActuels: number;
+  importeParNom: string | null;
   createdAt: string;
 };
 
