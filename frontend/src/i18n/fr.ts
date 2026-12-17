@@ -269,6 +269,18 @@ export const fr = {
   "perm.grandsComptes.arbitrer.detail":
     "Confier un grand compte, le prolonger, le transférer ou le sortir du dispositif.",
 
+  "clients.hubSousTitre": "Votre base client et les comptes à fort potentiel",
+  "clients.hubPortefeuilleGroupe": "Portefeuille du groupe",
+  "clients.hubPortefeuilleLibelle":
+    "Rechercher, filtrer et tenir à jour les fiches, importer un fichier, ajouter un prospect rencontré hier.",
+  "clients.hubPortefeuillePortee": "{n} fiches",
+  "clients.hubGcLibelle":
+    "Les comptes à fort potentiel qui vous sont confiés, et le délai qu'il vous reste sur chacun.",
+  "clients.hubGcLibelleResp":
+    "Les comptes arrivés à échéance sans vente, et la répartition des comptes dans votre équipe.",
+  "clients.hubGcPortee": "{n} comptes suivis",
+  "clients.hubGcPorteeArbitrage": "{n} comptes suivis, dont {a} à arbitrer",
+  "gc.aArbitrer": "À arbitrer",
   "gc.encartGroupe": "Portefeuille du groupe",
   "gc.encartArbitrage": "Arbitrage",
   "gc.encartMiens": "Mes grands comptes",
@@ -319,6 +331,7 @@ export const fr = {
   "gc.repartitionTitre": "Répartition de l'équipe",
   "gc.repartitionTexte":
     "Choisissez un commercial pour lui confier un grand compte de plus. Seuls les clients de son territoire, qui ne sont pas déjà des grands comptes, lui seront proposés.",
+  "gc.avantCycle": "Dernier achat le {date}, avant ce cycle",
   "gc.colCompte": "Compte",
   "gc.colTitulaire": "Titulaire",
   "gc.colCycle": "Cycle",

@@ -85,7 +85,7 @@ export default function MesGrandsComptes() {
           <article key={c.id} className={`gc-carte ${c.etat === "EN_ARBITRAGE" ? "gc-carte-echue" : ""}`}>
             <div className="gc-carte-tete">
               <div className="gc-identite">
-                <Link to={`/clients/${c.client.id}`} className="gc-nom">
+                <Link to={`/clients/portefeuille?recherche=${encodeURIComponent(c.client.nom)}`} className="gc-nom">
                   {c.client.nom}
                 </Link>
                 <div className="gc-meta">
@@ -103,7 +103,7 @@ export default function MesGrandsComptes() {
                 {c.client.chiffreAffaires ? (
                   <span>{montantCompact(Number(c.client.chiffreAffaires))}</span>
                 ) : null}
-                {c.derniereVente ? (
+                {c.relanceParUneVente && c.derniereVente ? (
                   <span>{t("gc.derniereVente", { date: date(c.derniereVente) })}</span>
                 ) : (
                   <span className="gc-sansVente">{t("gc.aucuneVente")}</span>
@@ -121,7 +121,7 @@ export default function MesGrandsComptes() {
               <p className="gc-note">{t("gc.noteBientot", { date: c.echeance ? date(c.echeance) : "" })}</p>
             )}
 
-            <Link to={`/clients/${c.client.id}`} className="gc-lien">
+            <Link to={`/clients/portefeuille?recherche=${encodeURIComponent(c.client.nom)}`} className="gc-lien">
               {t("gc.ouvrirFiche")} <IconArrowRight size={13} />
             </Link>
           </article>

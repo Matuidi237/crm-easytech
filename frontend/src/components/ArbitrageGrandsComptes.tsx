@@ -132,7 +132,7 @@ export default function ArbitrageGrandsComptes() {
               {visibles.map((c) => (
                 <tr key={c.id} className={c.etat === "EN_ARBITRAGE" ? "gc-ligne-echue" : ""}>
                   <td className="td-main">
-                    <Link to={`/clients/${c.client.id}`} className="td-strong">
+                    <Link to={`/clients/portefeuille?recherche=${encodeURIComponent(c.client.nom)}`} className="td-strong">
                       {c.client.nom}
                     </Link>
                     <div className="gc-meta">
@@ -150,10 +150,20 @@ export default function ArbitrageGrandsComptes() {
                     {!c.prolongeable && <span className="gc-deja">{t("gc.dejaProlonge")}</span>}
                   </td>
                   <td data-label={t("gc.colDerniereVente")}>
-                    {c.derniereVente ? (
+                    {c.relanceParUneVente && c.derniereVente ? (
                       date(c.derniereVente)
                     ) : (
-                      <span className="gc-sansVente">{t("gc.aucuneVente")}</span>
+                      <>
+                        <span className="gc-sansVente">{t("gc.aucuneVente")}</span>
+                        {/* La vente d'avant le cycle est rappelee en sourdine :
+                            elle ne compte pas, mais elle dit que le compte a
+                            deja achete, ce qui pese dans un arbitrage. */}
+                        {c.derniereVente && (
+                          <span className="gc-deja">
+                            {t("gc.avantCycle", { date: date(c.derniereVente) })}
+                          </span>
+                        )}
+                      </>
                     )}
                   </td>
                   <td className="col-actions">
@@ -329,7 +339,9 @@ function DialogueDecision({
             <div>
               <span className="gc-rappel-cle">{t("gc.colDerniereVente")}</span>
               <strong>
-                {compte.derniereVente ? date(compte.derniereVente) : t("gc.aucuneVente")}
+                {compte.relanceParUneVente && compte.derniereVente
+                  ? date(compte.derniereVente)
+                  : t("gc.aucuneVente")}
               </strong>
             </div>
           </div>

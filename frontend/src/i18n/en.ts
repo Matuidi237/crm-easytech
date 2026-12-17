@@ -269,6 +269,18 @@ export const en: Record<keyof typeof fr, string> = {
   "perm.grandsComptes.arbitrer.detail":
     "Assign a key account, extend it, transfer it or take it out of the scheme.",
 
+  "clients.hubSousTitre": "Your client base and the high-potential accounts",
+  "clients.hubPortefeuilleGroupe": "Group portfolio",
+  "clients.hubPortefeuilleLibelle":
+    "Search, filter and keep records up to date, import a file, add a prospect you met yesterday.",
+  "clients.hubPortefeuillePortee": "{n} records",
+  "clients.hubGcLibelle":
+    "The high-potential accounts assigned to you, and the time you have left on each one.",
+  "clients.hubGcLibelleResp":
+    "Accounts that reached their deadline with no sale, and how accounts are spread across your team.",
+  "clients.hubGcPortee": "{n} accounts tracked",
+  "clients.hubGcPorteeArbitrage": "{n} accounts tracked, {a} to arbitrate",
+  "gc.aArbitrer": "To arbitrate",
   "gc.encartGroupe": "Group portfolio",
   "gc.encartArbitrage": "Arbitration",
   "gc.encartMiens": "My key accounts",
@@ -319,6 +331,7 @@ export const en: Record<keyof typeof fr, string> = {
   "gc.repartitionTitre": "Team allocation",
   "gc.repartitionTexte":
     "Pick a sales rep to assign one more key account. Only clients in their territory that are not key accounts already will be offered.",
+  "gc.avantCycle": "Last purchase on {date}, before this cycle",
   "gc.colCompte": "Account",
   "gc.colTitulaire": "Holder",
   "gc.colCycle": "Cycle",

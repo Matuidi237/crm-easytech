@@ -12081,3 +12081,10 @@ button.encart:hover .encart-invite {
 .gc-repartition .gc-explication {
   margin-bottom: 12px;
 }
+
+/* Le pied d'une carte qui demande une decision : la couleur dit l'urgence
+   sans allonger la phrase. */
+.equipe-portee-alerte {
+  color: var(--danger);
+  font-weight: 550;
+}

@@ -12,8 +12,6 @@ import {
   fetchFacets,
 } from "../api";
 import { useAuth } from "../AuthContext";
-import MesGrandsComptes from "../components/MesGrandsComptes";
-import ArbitrageGrandsComptes from "../components/ArbitrageGrandsComptes";
 import { useLangue, useLibelles } from "../i18n";
 import DialogueClient from "../components/DialogueClient";
 import ListeDeroulante from "../components/ListeDeroulante";
@@ -39,6 +37,7 @@ import {
   IconShield,
   IconTrash,
   IconUsers,
+  IconArrowLeft,
 } from "../components/Icons";
 
 const PAGE_SIZE = 25;
@@ -275,13 +274,6 @@ export default function ClientsPage() {
      l'écran doit la dire plutôt que de laisser croire à une base vide. */
   const perimetreRestreint = !peut("clients.voirTous");
 
-  /* Deux encarts sur cette page, et un seul a la fois : la liste du
-     portefeuille compte des centaines de lignes, et noyer dessous les comptes
-     a arbitrer reviendrait a ne pas les montrer. Le segmente est celui des
-     autres pages d'analyse, pas un motif de plus. */
-  const arbitre = peut("grandsComptes.arbitrer");
-  const [encart, setEncart] = useState<"PORTEFEUILLE" | "GRANDS_COMPTES">("PORTEFEUILLE");
-
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const filtresActifs = useMemo(
     () => Object.entries(filters).filter(([, v]) => v !== undefined && v !== "").length,
@@ -309,6 +301,10 @@ export default function ClientsPage() {
     <>
       <div className="page-head">
         <div>
+          <Link to="/clients" className="lien-retour">
+            <IconArrowLeft size={14} />
+            {t("nav.clients")}
+          </Link>
           <h1>{perimetreRestreint ? t("nav.portefeuille") : t("clients.titre")}</h1>
           <div className="head-meta">
             <IconUsers size={15} />
@@ -355,34 +351,7 @@ export default function ClientsPage() {
         </div>
       </div>
 
-      <div className="segmente gc-segmente-page">
-        <button
-          className={encart === "PORTEFEUILLE" ? "on" : ""}
-          onClick={() => setEncart("PORTEFEUILLE")}
-        >
-          {arbitre ? t("gc.encartGroupe") : t("nav.portefeuille")}
-        </button>
-        <button
-          className={encart === "GRANDS_COMPTES" ? "on" : ""}
-          onClick={() => setEncart("GRANDS_COMPTES")}
-        >
-          {arbitre ? t("gc.encartArbitrage") : t("gc.encartMiens")}
-        </button>
-      </div>
-
-      {encart === "GRANDS_COMPTES" && (
-        <div className="card">
-          <div className="card-head">
-            <div>
-              <h2>{arbitre ? t("gc.arbitrageTitre") : t("gc.miensTitre")}</h2>
-              <p className="card-sub">{arbitre ? t("gc.arbitrageSousTitre") : t("gc.miensSousTitre")}</p>
-            </div>
-          </div>
-          {arbitre ? <ArbitrageGrandsComptes /> : <MesGrandsComptes />}
-        </div>
-      )}
-
-      <div style={{ display: encart === "PORTEFEUILLE" ? undefined : "none" }}>
+      <div>
         <div className="filters-row">
           <div className="search" style={{ flex: "0 1 280px" }}>
             <IconSearch />

@@ -18,6 +18,8 @@ import Layout from "./Layout";
 import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
 import ClientsPage from "./pages/ClientsPage";
+import ClientsHubPage from "./pages/ClientsHubPage";
+import GrandsComptesPage from "./pages/GrandsComptesPage";
 import ImportPage from "./pages/ImportPage";
 import NewslettersPage from "./pages/NewslettersPage";
 import NewsletterDetailPage from "./pages/NewsletterDetailPage";
@@ -127,7 +129,14 @@ export default function App() {
           <Route path="/apercu-ui" element={<ApercuUIPage />} />
           <Route element={<Layout />}>
             <Route path="/" element={<Accueil />} />
-            <Route path="/clients" element={<ClientsPage />} />
+            {/* Le domaine client s'ouvre sur deux encarts, comme le
+                calendrier : le portefeuille et les grands comptes ne se
+                consultent pas pour les memes raisons. Les segments fixes
+                passent avant tout parametre, l'ordre importe peu ici mais le
+                restera si une fiche /clients/:id voit le jour. */}
+            <Route path="/clients" element={<ClientsHubPage />} />
+            <Route path="/clients/portefeuille" element={<ClientsPage />} />
+            <Route path="/clients/grands-comptes" element={<GrandsComptesPage />} />
             {/* Aucune capacité exigée : chacun y voit ses propres demandes, et
                 ce sont « cotations.traiter » et « cotations.superviser » qui
                 élargissent la file au travail de tout le monde. */}

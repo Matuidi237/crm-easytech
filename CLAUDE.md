@@ -153,6 +153,14 @@ sinon la commande d'un collègue de passage sauverait un compte qu'il
 n'entretient pas. Et un transfert emporte la fiche client avec lui, sans quoi
 le précédent titulaire garderait un compte qu'il n'a plus à travailler.
 
+La page Clients s'ouvre sur deux encarts, comme le calendrier : le
+portefeuille et les grands comptes ne se consultent pas pour les mêmes
+raisons, et le second est une page entière (`/clients/grands-comptes`) et non
+un onglet dans une liste déjà longue. Le pied de chaque carte porte l'état du
+moment, comptes échus compris : entrer pour découvrir qu'il y a urgence est
+une étape de trop. Il n'existe pas de route `/clients/:id` ; un lien vers une
+fiche pointe la liste filtrée, `/clients/portefeuille?recherche=<nom>`.
+
 Le commercial sortant conserve le compte en lecture pendant l'arbitrage, et
 peut encore y enregistrer une vente : c'est précisément ce qui doit peser dans
 la décision du responsable. Le transfert exige un motif écrit, l'historique
