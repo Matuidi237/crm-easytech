@@ -425,7 +425,7 @@ export const en: Record<keyof typeof fr, string> = {
   "import.ligneErreur": "Row {ligne}: {message}",
   "import.autresErreurs": "… and {n} more.",
   "import.fichiersTitre": "Imported files",
-  "import.fichiersSousTitre": "Records added to the central database stay there, even when the file's trace is removed.",
+  "import.fichiersSousTitre": "Removing a file also removes the records it added to the central database. The file name must be retyped to confirm.",
   "import.aucunFichierTitre": "No file imported",
   "import.aucunFichierTexte": "The files you import will appear here, with the number of clients they produced.",
   "import.colFichier": "File",
@@ -436,9 +436,17 @@ export const en: Record<keyof typeof fr, string> = {
   "import.colErreurs": "Errors",
   "import.confirmerSuppression":
     "Remove \"{fichier}\" from this list? The file no longer holds any record, only its trace disappears.",
-  "import.lotNonVide": "Records attached",
-  "import.lotNonVideAide":
-    "This file added records to the central database. They belong to the company and are deleted one by one from the portfolio, never in bulk.",
+  "import.supprimerAvecFiches": "Delete with its records",
+  "import.detruireTitre": "Delete this imported file",
+  "import.detruireAlerte":
+    "This file added {n} records to the central database. They will be deleted with it.",
+  "import.detruireAlerteUne":
+    "This file added one record to the central database. It will be deleted with it.",
+  "import.detruireDetail":
+    "Deletion is permanent, there is no recycle bin. Sales and quotes already recorded are kept, along with the client name. Acknowledgements and key accounts attached to these records are lost.",
+  "import.detruireSaisie": "Type the file name to confirm",
+  "import.detruireAction": "Delete permanently",
+  "import.lotDetruit": "\"{fichier}\" was deleted, along with {n} client record(s).",
 
   /* ------------------------------------------------------- Client fields */
   "champ.nom": "Client name",

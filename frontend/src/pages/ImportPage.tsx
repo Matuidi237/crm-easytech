@@ -48,6 +48,7 @@ export default function ImportPage() {
 
   const [analyse, setAnalyse] = useState<AnalyseImport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [succes, setSucces] = useState<string | null>(null);
   const [resultat, setResultat] = useState<{ crees: number; enrichis: number; ignores: number; erreurs: { ligne: number | null; nom: string; message: string }[] } | null>(null);
   const [lecture, setLecture] = useState(false);
   const [ecriture, setEcriture] = useState(false);
@@ -56,6 +57,10 @@ export default function ImportPage() {
   const [filtre, setFiltre] = useState<LigneAnalysee["verdict"] | "TOUS">("TOUS");
   const [files, setFiles] = useState<ImportFile[]>([]);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  /* Le lot dont la suppression est engagee, et le nom retape. Un confirm()
+     se clique sans lire : effacer des centaines de fiches demande d'ecrire. */
+  const [aDetruire, setADetruire] = useState<ImportFile | null>(null);
+  const [nomRetape, setNomRetape] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   function loadFiles() {
@@ -98,12 +103,41 @@ export default function ImportPage() {
     }
   }
 
+  /** Un lot vide ne porte aucune fiche : son retrait ne detruit que la trace. */
   async function handleDeleteFile(file: ImportFile) {
     if (!confirm(t("import.confirmerSuppression", { fichier: file.nomFichier }))) return;
     setDeletingId(file.id);
     try {
       await deleteImportFile(file.id);
       setFiles((fs) => fs.filter((f) => f.id !== file.id));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  /**
+   * Le lot et les fiches qu'il a versees.
+   *
+   * Le nom du fichier doit avoir ete retape a l'identique : c'est lui qui part
+   * au serveur et qui l'autorise a emporter les fiches. L'ecran ne peut donc
+   * pas detruire par inadvertance ce que la route protege.
+   */
+  async function detruireAvecFiches() {
+    if (!aDetruire || nomRetape.trim() !== aDetruire.nomFichier) return;
+    setDeletingId(aDetruire.id);
+    try {
+      const r = await deleteImportFile(aDetruire.id, aDetruire.nomFichier);
+      setFiles((fs) => fs.filter((f) => f.id !== aDetruire.id));
+      setSucces(
+        t("import.lotDetruit", {
+          fichier: aDetruire.nomFichier,
+          n: nombre(r.fichesSupprimees),
+        })
+      );
+      setADetruire(null);
+      setNomRetape("");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -146,6 +180,12 @@ export default function ImportPage() {
       {error && (
         <div className="alert alert-error">
           <IconAlert /> {error}
+        </div>
+      )}
+
+      {succes && (
+        <div className="alert alert-success">
+          <IconCheck /> {succes}
         </div>
       )}
 
@@ -502,11 +542,20 @@ export default function ImportPage() {
                       <td className="col-actions">
                         <div className="row-actions">
                           {f.nbClientsActuels > 0 ? (
-                            /* Le serveur refuse de toute façon : le dire ici évite
-                               de faire croire que le geste est possible. */
-                            <span className="muted" title={t("import.lotNonVideAide")}>
-                              {t("import.lotNonVide")}
-                            </span>
+                            /* Le lot porte des fiches : le retirer les emporte.
+                               Le geste reste offert, mais il passe par une
+                               fenetre qui nomme ce qui sera detruit. */
+                            <button
+                              className="link-action danger"
+                              onClick={() => {
+                                setADetruire(f);
+                                setNomRetape("");
+                              }}
+                              disabled={deletingId === f.id}
+                            >
+                              {t("import.supprimerAvecFiches")}
+                              <IconTrash />
+                            </button>
                           ) : (
                             <button
                               className="link-action danger"
@@ -527,6 +576,56 @@ export default function ImportPage() {
           </div>
         )}
       </div>
+
+      {/* Detruire un lot et les fiches qu'il a versees.
+          La fenetre nomme le nombre, et n'arme son bouton que si le nom du
+          fichier a ete retape. C'est le seul endroit de l'outil ou des fiches
+          partent en nombre : le geste doit couter un effort. */}
+      {aDetruire && (
+        <div className="modal-backdrop" onClick={() => setADetruire(null)}>
+          <div className="modal modal-forme" onClick={(e) => e.stopPropagation()}>
+            <header className="modal-forme-tete">
+              <h3>{t("import.detruireTitre")}</h3>
+              <p className="modal-sub">{aDetruire.nomFichier}</p>
+            </header>
+            <div className="modal-forme-corps">
+              <div className="alert alert-error">
+                <div>
+                  <strong>
+                    {aDetruire.nbClientsActuels > 1
+                      ? t("import.detruireAlerte", { n: nombre(aDetruire.nbClientsActuels) })
+                      : t("import.detruireAlerteUne")}
+                  </strong>
+                  <p className="alert-detail">{t("import.detruireDetail")}</p>
+                </div>
+              </div>
+              <div className="field">
+                <label htmlFor="confirmation-nom">{t("import.detruireSaisie")}</label>
+                <input
+                  id="confirmation-nom"
+                  type="text"
+                  value={nomRetape}
+                  autoComplete="off"
+                  placeholder={aDetruire.nomFichier}
+                  onChange={(e) => setNomRetape(e.target.value)}
+                />
+              </div>
+            </div>
+            <footer className="modal-forme-pied">
+              <button className="btn btn-ghost" onClick={() => setADetruire(null)}>
+                {t("commun.annuler")}
+              </button>
+              <button
+                className="btn btn-danger"
+                onClick={detruireAvecFiches}
+                disabled={nomRetape.trim() !== aDetruire.nomFichier || deletingId === aDetruire.id}
+              >
+                {deletingId === aDetruire.id ? t("commun.suppression") : t("import.detruireAction")}
+              </button>
+            </footer>
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -83,10 +83,22 @@ importRouter.delete("/:id", requirePermission("clients.supprimer"), async (req, 
   });
   if (!lot) return res.status(404).json({ error: "Fichier importé introuvable." });
 
-  if (lot._count.clients > 0) {
+  /* Emporter les fiches avec le lot reste refusé par défaut, et ce refus est
+     le comportement normal : la cascade effaçait des centaines de fiches en
+     silence, sur un écran qui annonçait un rangement d'historique.
+
+     L'administrateur peut toutefois le demander, explicitement, lot par lot.
+     Il doit nommer ce qu'il détruit : « avecFiches » porte le nom exact du
+     fichier, que l'interface fait saisir à la main. Une case à cocher ou un
+     confirm() auraient rouvert le piège, puisque l'un comme l'autre se
+     cliquent sans lire. */
+  const avecFiches = String(req.query.avecFiches ?? "");
+
+  if (lot._count.clients > 0 && avecFiches !== lot.nomFichier) {
     return res.status(409).json({
       error: "LOT_NON_VIDE",
       nbClients: lot._count.clients,
+      nomFichier: lot.nomFichier,
       message:
         `Ce lot porte encore ${lot._count.clients} fiche(s) client. ` +
         "Les supprimer avec lui les effacerait définitivement de la base centrale.",
@@ -94,8 +106,13 @@ importRouter.delete("/:id", requirePermission("clients.supprimer"), async (req, 
   }
 
   try {
-    await prisma.importJob.delete({ where: { id: req.params.id } });
-    res.status(204).send();
+    const supprime = await prisma.importJob.delete({
+      where: { id: req.params.id },
+      select: { nomFichier: true },
+    });
+    /* Ce que la cascade a emporté est dit dans la réponse : l'écran doit
+       pouvoir annoncer un nombre, et non un vague succès. */
+    res.json({ nomFichier: supprime.nomFichier, fichesSupprimees: lot._count.clients });
   } catch (err) {
     res.status(400).json({ error: "Impossible de supprimer ce fichier importé.", details: String(err) });
   }

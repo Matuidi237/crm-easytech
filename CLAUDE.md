@@ -80,14 +80,23 @@ même raison qui ferme l'export, un portefeuille partant avec son détenteur le
 jour où celui-ci change d'employeur. La suppression reste à la direction, et
 elle est définitive puisqu'il n'existe aucune corbeille.
 
-Conséquence structurelle à ne pas défaire : `ImportJob.clients` est en
-**cascade**. Supprimer un lot d'import effaçait donc toutes les fiches qu'il
-avait versées, en silence et sans retour, alors que l'écran laissait croire
-qu'on rangeait un historique de fichiers. Les trois lots de la base de
-démonstration en portent 875, 411 et 328. La route refuse désormais tant
-qu'une seule fiche y est rattachée, administrateur compris : retirer la trace
-du fichier est permis, emporter la base avec elle ne l'est pas. Ne jamais
-remplacer ce refus par une simple confirmation, un `confirm()` se clique.
+Conséquence structurelle : `ImportJob.clients` est en **cascade**. Supprimer
+un lot d'import efface donc toutes les fiches qu'il a versées. Cela se faisait
+autrefois en silence, sur un écran qui laissait croire qu'on rangeait un
+historique de fichiers ; les trois lots de la base de démonstration en portent
+875, 411 et 328.
+
+Le refus reste le comportement par défaut, et la route le maintient pour tout
+appel ordinaire. L'administrateur peut l'outrepasser, lot par lot, en passant
+`?avecFiches=<nom exact du fichier>` : l'écran lui fait retaper ce nom à la
+main et annonce le nombre de fiches avant le geste. Ne jamais ramener cela à
+une case à cocher ni à un `confirm()`, qui se cliquent tous deux sans lire ;
+c'est la saisie du nom qui tient lieu de garde-fou, et elle seule.
+
+Ce qui survit à ce geste et ce qui ne survit pas est dit à l'écran parce que
+c'est contre-intuitif : les ventes et les cotations gardent le nom du client
+en copie (`clientNom`) et restent donc lisibles, tandis que les décharges, les
+grands comptes et les accès client partent en cascade avec la fiche.
 
 **Un import n'écrit que ce qui apporte quelque chose.** Chaque fiche lue est
 confrontée à la base avant écriture (`backend/src/lib/rapprochement.ts`), par

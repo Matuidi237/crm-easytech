@@ -425,7 +425,7 @@ export const fr = {
   "import.ligneErreur": "Ligne {ligne} : {message}",
   "import.autresErreurs": "… et {n} autres.",
   "import.fichiersTitre": "Fichiers importés",
-  "import.fichiersSousTitre": "Les fiches versées dans la base centrale y restent, même si la trace du fichier est retirée.",
+  "import.fichiersSousTitre": "Retirer un fichier emporte les fiches qu'il a versées dans la base centrale. Le nom du fichier doit être retapé pour confirmer.",
   "import.aucunFichierTitre": "Aucun fichier importé",
   "import.aucunFichierTexte":
     "Les fichiers que vous importez apparaîtront ici, avec le nombre de clients qui en découlent.",
@@ -437,9 +437,17 @@ export const fr = {
   "import.colErreurs": "Erreurs",
   "import.confirmerSuppression":
     "Retirer « {fichier} » de cette liste ? Le fichier ne porte plus aucune fiche, seule sa trace disparaît.",
-  "import.lotNonVide": "Fiches rattachées",
-  "import.lotNonVideAide":
-    "Ce fichier a versé des fiches dans la base centrale. Elles appartiennent à l'entreprise et se suppriment une par une depuis le portefeuille, jamais en bloc.",
+  "import.supprimerAvecFiches": "Supprimer avec ses fiches",
+  "import.detruireTitre": "Supprimer ce fichier importé",
+  "import.detruireAlerte":
+    "Ce fichier a versé {n} fiches dans la base centrale. Elles seront supprimées avec lui.",
+  "import.detruireAlerteUne":
+    "Ce fichier a versé une fiche dans la base centrale. Elle sera supprimée avec lui.",
+  "import.detruireDetail":
+    "La suppression est définitive, il n'existe aucune corbeille. Les ventes et les cotations déjà enregistrées sont conservées, avec le nom du client. Les décharges et les grands comptes rattachés à ces fiches disparaissent.",
+  "import.detruireSaisie": "Tapez le nom du fichier pour confirmer",
+  "import.detruireAction": "Supprimer définitivement",
+  "import.lotDetruit": "« {fichier} » a été supprimé, avec {n} fiche(s) client.",
 
   /* ---------------------------------------------------- Champs client */
   "champ.nom": "Nom du client",

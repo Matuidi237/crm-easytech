@@ -594,9 +594,31 @@ export async function fetchImportFiles() {
   return res.json() as Promise<ImportFile[]>;
 }
 
-export async function deleteImportFile(id: string) {
-  const res = await authedFetch(`/api/import/${id}`, { method: "DELETE" });
-  if (!res.ok) throw new Error((await res.json()).error ?? "Erreur lors de la suppression du fichier.");
+/**
+ * Retire un fichier importé de l'historique.
+ *
+ * `avecFiches` porte le nom exact du fichier, et n'est transmis que lorsque
+ * l'administrateur a tapé ce nom : c'est ce qui autorise le serveur à emporter
+ * les fiches versées par ce lot. Sans lui, un lot encore peuplé est refusé.
+ */
+export async function deleteImportFile(id: string, avecFiches?: string) {
+  const url = avecFiches
+    ? `/api/import/${id}?avecFiches=${encodeURIComponent(avecFiches)}`
+    : `/api/import/${id}`;
+  const res = await authedFetch(url, { method: "DELETE" });
+  if (!res.ok) {
+    const c = await res.json().catch(() => ({}));
+    const e: Error & { code?: string; nbClients?: number } = new Error(
+      c.message ?? c.error ?? "Erreur lors de la suppression du fichier."
+    );
+    e.code = c.error;
+    e.nbClients = c.nbClients;
+    throw e;
+  }
+  // 204 sur un lot vide, JSON sur une suppression avec fiches.
+  return res.status === 204
+    ? { fichesSupprimees: 0 }
+    : ((await res.json()) as { nomFichier: string; fichesSupprimees: number });
 }
 
 export type NewsletterFormat = "TEXTE" | "HTML";
