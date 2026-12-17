@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Client, ErreurDoublon, Facets, createClient, updateClient } from "../api";
+import { Client, ErreurDoublon, Facets, createClient, deposerDecharge, updateClient } from "../api";
+import ChampDecharge, { type DechargeEnAttente } from "./ChampDecharge";
 import { useLangue } from "../i18n";
 import { useAuth } from "../AuthContext";
 import ListeDeroulante from "./ListeDeroulante";
@@ -85,6 +86,9 @@ export default function DialogueClient({
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [doublon, setDoublon] = useState<NonNullable<ErreurDoublon["doublon"]> | null>(null);
+  /* A la creation, la piece attend que la fiche existe : elle n'a personne a
+     qui se rattacher avant. */
+  const [decharge, setDecharge] = useState<DechargeEnAttente>(null);
 
   useEffect(() => {
     function auClavier(e: KeyboardEvent) {
@@ -103,6 +107,25 @@ export default function DialogueClient({
     setEnvoi(true);
     try {
       const enregistre = modification ? await updateClient(client!.id, form) : await createClient(form);
+
+      /* La fiche d'abord, la piece ensuite. Si le depot echoue, la fiche est
+         deja sauvee et le commercial en est averti sans rien reperdre : le
+         contraire lui ferait ressaisir tout le formulaire pour un scan trop
+         lourd. */
+      if (decharge) {
+        try {
+          await deposerDecharge(enregistre.id, decharge.fichier, {
+            objet: decharge.objet,
+            deposeeLe: decharge.deposeeLe,
+          });
+        } catch (e) {
+          setErreur(t("dech.echecApresEnregistrement", { motif: (e as Error).message }));
+          setEnvoi(false);
+          onEnregistre(enregistre, !modification);
+          return;
+        }
+      }
+
       onEnregistre(enregistre, !modification);
     } catch (err) {
       /* Le doublon n'est pas une erreur de saisie mais un fait à constater :
@@ -239,6 +262,11 @@ export default function DialogueClient({
               />
             </div>
           </div>
+
+          {/* En vue, et avant le repli : la décharge se joint au moment où on
+              la tient encore. Placée après le bouton « plus de détails »,
+              elle se lisait comme l'un de ces détails. */}
+          <ChampDecharge clientId={modification ? client!.id : null} surChoix={setDecharge} />
 
           {/* Le reste se replie : un seul champ est obligatoire, et dix
               présentés à plat donnaient un mur où rien ne se détachait. */}

@@ -167,6 +167,34 @@ la décision du responsable. Le transfert exige un motif écrit, l'historique
 (`MouvementGrandCompte`) étant ce qui rend un arbitrage défendable trois mois
 plus tard.
 
+**Une décharge atteste un dépôt d'offre, et rien ne l'exige.** Le commercial
+joint l'accusé de réception signé par le prospect à qui il a remis une offre
+de services. PDF ou image, deux mégaoctets au plus : une décharge est une
+page signée, scannée ou photographiée, et au-delà c'est une photo brute qui
+passera aussi bien une fois réduite. Le champ est en vue dans le formulaire,
+pas replié sous « plus de détails » : la pièce se joint au moment où on la
+tient encore.
+
+Jamais obligatoire, et c'est délibéré. Certains clients imposent un circuit
+d'accusé de réception qui prend des semaines, d'autres signent sur place ;
+bloquer l'enregistrement sur une pièce qui n'existe pas encore ferait perdre
+la fiche plutôt que gagner la preuve. Le filtre « Offre déposée » et le compteur
+de couverture répondent à la seule question qui compte : chez combien de
+prospects une offre est-elle passée.
+
+Trois points à ne pas défaire. Plusieurs décharges par client, et non une
+colonne sur `Client` : un commercial dépose plusieurs offres au fil des
+années, et remplacer la preuve de la première par celle de la seconde
+effacerait ce qu'on garde. La suppression suit `clients.supprimer`, parce
+qu'une décharge est une preuve et que la force de vente ne retranche rien de
+la base ; qui s'est trompé de fichier en dépose un autre. Et le téléchargement
+passe par `authedFetch`, jamais par un `href` : la route exige le jeton, qu'une
+balise d'ancrage ne sait pas porter, et l'erreur ne se verrait qu'au clic.
+
+À la création, la fiche part d'abord et la pièce ensuite : il n'y a pas encore
+de client à qui la rattacher. Si le dépôt échoue, la fiche est déjà sauvée et
+le commercial en est averti sans rien reperdre.
+
 **Un coût absent n'est pas un coût nul.** Le commercial enregistre une commande
 validée dans Zoho et ne connaît pas le prix d'achat ; la direction le renseigne
 ensuite. Tant qu'il manque, la vente compte dans le chiffre d'affaires, dans

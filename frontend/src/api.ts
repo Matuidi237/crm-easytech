@@ -386,6 +386,8 @@ export type ClientFilters = {
   caMin?: string;
   caMax?: string;
   recherche?: string;
+  /** « avec » ou « sans » : les fiches dont une offre a été déposée, ou non. */
+  decharge?: "avec" | "sans" | "";
   page?: number;
   pageSize?: number;
   tri?: string;
@@ -414,7 +416,14 @@ export async function fetchClients(filters: ClientFilters) {
   });
   const res = await authedFetch(`/api/clients?${params.toString()}`);
   if (!res.ok) throw new Error("Erreur lors du chargement des clients.");
-  return res.json() as Promise<{ clients: Client[]; total: number; page: number; pageSize: number }>;
+  return res.json() as Promise<{
+    clients: Client[];
+    total: number;
+    page: number;
+    pageSize: number;
+    /** Combien de fiches du périmètre portent une décharge, hors filtre. */
+    couverture: { total: number; avecDecharge: number };
+  }>;
 }
 
 export async function fetchFacets() {
@@ -2609,4 +2618,87 @@ export async function fetchMouvementsGrandCompte(id: string) {
   const res = await authedFetch(`/api/grands-comptes/${id}/mouvements`);
   if (!res.ok) throw new Error("Erreur lors du chargement de l'historique.");
   return res.json() as Promise<MouvementGrandCompte[]>;
+}
+
+/* ------------------------------------- Décharges de dépôt d'offre de services */
+
+export type Decharge = {
+  id: string;
+  nomFichier: string;
+  typeMime: string;
+  taille: number;
+  objet: string | null;
+  deposeeLe: string;
+  deposeParNom: string | null;
+  createdAt: string;
+};
+
+/** Deux mégaoctets, et le navigateur le sait avant d'envoyer quoi que ce soit. */
+export const TAILLE_MAX_DECHARGE = 2 * 1024 * 1024;
+export const EXTENSIONS_DECHARGE = ".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif";
+export const TYPES_DECHARGE_ACCEPTES = [
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+];
+
+export async function fetchDecharges(clientId: string) {
+  const res = await authedFetch(`/api/clients/${clientId}/decharges`);
+  if (!res.ok) throw new Error("Erreur lors du chargement des décharges.");
+  return res.json() as Promise<Decharge[]>;
+}
+
+export async function deposerDecharge(
+  clientId: string,
+  fichier: File,
+  champs: { objet?: string; deposeeLe?: string }
+) {
+  const corps = new FormData();
+  corps.append("fichier", fichier);
+  if (champs.objet) corps.append("objet", champs.objet);
+  if (champs.deposeeLe) corps.append("deposeeLe", champs.deposeeLe);
+
+  /* Pas d'en-tête Content-Type : le navigateur doit poser lui-même la
+     frontière du multipart, et l'écraser casse l'envoi sans message clair. */
+  const res = await authedFetch(`/api/clients/${clientId}/decharges`, {
+    method: "POST",
+    body: corps,
+  });
+  if (!res.ok) {
+    const c = await res.json().catch(() => ({}));
+    throw new Error(c.message ?? c.error ?? "Le dépôt de la décharge a échoué.");
+  }
+  return res.json() as Promise<Decharge>;
+}
+
+export async function supprimerDecharge(dechargeId: string) {
+  const res = await authedFetch(`/api/clients/decharges/${dechargeId}`, { method: "DELETE" });
+  if (!res.ok) {
+    const c = await res.json().catch(() => ({}));
+    throw new Error(c.error ?? "La suppression a échoué.");
+  }
+}
+
+/**
+ * Télécharge une décharge.
+ *
+ * Par fetch et non par un lien direct, comme les pièces de cotation : la
+ * route exige le jeton, qu'une balise d'ancrage ne sait pas porter. Un href
+ * vers cette adresse aurait affiché une erreur d'authentification au lieu du
+ * fichier, et seulement au clic, bien après la relecture du code.
+ */
+export async function telechargerDecharge(d: Pick<Decharge, "id" | "nomFichier">) {
+  const res = await authedFetch(`/api/clients/decharges/${d.id}/fichier`);
+  if (!res.ok) throw new Error("Cette décharge n'a pas pu être téléchargée.");
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const lien = document.createElement("a");
+  lien.href = url;
+  lien.download = d.nomFichier;
+  lien.click();
+  // Sans cette libération, le fichier reste en mémoire jusqu'au rechargement.
+  URL.revokeObjectURL(url);
 }

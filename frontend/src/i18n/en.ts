@@ -269,6 +269,31 @@ export const en: Record<keyof typeof fr, string> = {
   "perm.grandsComptes.arbitrer.detail":
     "Assign a key account, extend it, transfer it or take it out of the scheme.",
 
+  /* --- Proof of offer delivery --- */
+  "dech.titre": "Proof of offer delivery",
+  "dech.facultatif": "Optional",
+  "dech.aide":
+    "The receipt signed by the client when you hand over a service offer. Attach it if you have it; a record without one is still valid.",
+  "dech.choisir": "Attach a receipt",
+  "dech.ajouterUneAutre": "Attach another receipt",
+  "dech.limite": "PDF or image, 2 MB maximum",
+  "dech.retirer": "Remove",
+  "dech.telecharger": "Download",
+  "dech.objet": "Subject of the offer",
+  "dech.objetExemple": "IT equipment offer",
+  "dech.date": "Delivery date",
+  "dech.deposeeLe": "Delivered on {date}",
+  "dech.refusTaille": "This file is {poids} and exceeds the 2 MB limit. Scan in black and white, or shrink the photo.",
+  "dech.refusType": "Only PDFs and images are accepted.",
+  "dech.echecApresEnregistrement":
+    "The record is saved, but the receipt could not be attached: {motif} Reopen the record to try again.",
+  "clients.filtreDecharge": "Receipt",
+  "clients.dechargeAvec": "Offer delivered",
+  "clients.dechargeSans": "No receipt",
+  "clients.dechargeTous": "All records",
+  "clients.couvertureUne": "1 of {total} records carries a receipt",
+  "clients.couverture": "{n} of {total} records carry a receipt",
+  "clients.colDecharge": "Offer",
   "clients.hubSousTitre": "Your client base and the high-potential accounts",
   "clients.hubPortefeuilleGroupe": "Group portfolio",
   "clients.hubPortefeuilleLibelle":

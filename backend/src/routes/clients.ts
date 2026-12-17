@@ -1,8 +1,20 @@
-import { Router } from "express";
+import { Router, type NextFunction, type Request, type Response } from "express";
+import multer, { MulterError } from "multer";
 import { prisma } from "../lib/prisma.js";
 import { Prisma, type RoleUtilisateur } from "@prisma/client";
 import { requirePermission } from "../lib/auth.js";
 import { masquerCoordonnees, perimetreClients, peut } from "../lib/permissions.js";
+import {
+  EXTENSIONS_DECHARGE,
+  TAILLE_MAX_DECHARGE,
+  dateDeDepot,
+  typeDechargeAccepte,
+} from "../lib/decharges.js";
+
+const deposer = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: TAILLE_MAX_DECHARGE },
+});
 
 export const clientsRouter = Router();
 
@@ -20,7 +32,7 @@ function avecPerimetre(
 }
 
 clientsRouter.get("/", async (req, res) => {
-  const { pays, ville, secteurActivite, commercialEnCharge, caMin, caMax, recherche, page = "1", pageSize = "25", tri, ordre } =
+  const { pays, ville, secteurActivite, commercialEnCharge, caMin, caMax, recherche, decharge, page = "1", pageSize = "25", tri, ordre } =
     req.query as Record<string, string>;
 
   const filtres: Prisma.ClientWhereInput = {};
@@ -34,6 +46,13 @@ clientsRouter.get("/", async (req, res) => {
       ...(caMax ? { lte: new Prisma.Decimal(caMax) } : {}),
     };
   }
+  /* Les fiches dont une offre a ete deposee, ou celles dont aucune ne l'a
+     ete. Le filtre porte sur l'existence d'au moins une decharge : un client
+     a qui on a remis trois offres compte une fois, c'est bien le nombre de
+     clients approches qui est demande. */
+  if (decharge === "avec") filtres.decharges = { some: {} };
+  else if (decharge === "sans") filtres.decharges = { none: {} };
+
   if (recherche) {
     filtres.OR = [
       { nom: { contains: recherche, mode: "insensitive" } },
@@ -56,7 +75,12 @@ clientsRouter.get("/", async (req, res) => {
       ? { [champTri]: sens }
       : { [champTri]: { sort: sens, nulls: "last" } };
 
-  const [clients, total] = await Promise.all([
+  /* Le perimetre sans le filtre de decharge : c'est la base de comparaison.
+     Compter sur « where » donnerait « 12 sur 12 » des qu'on filtre, ce qui
+     n'apprend rien. */
+  const perimetreSansDecharge = avecPerimetre({ ...filtres, decharges: undefined }, req.utilisateur!);
+
+  const [clients, total, totalPerimetre, avecDecharge] = await Promise.all([
     prisma.client.findMany({
       where,
       orderBy: orderBy as Prisma.ClientOrderByWithRelationInput,
@@ -65,11 +89,16 @@ clientsRouter.get("/", async (req, res) => {
       include: { proprietaire: { select: { id: true, nomComplet: true } } },
     }),
     prisma.client.count({ where }),
+    prisma.client.count({ where: perimetreSansDecharge }),
+    prisma.client.count({ where: { AND: [perimetreSansDecharge, { decharges: { some: {} } }] } }),
   ]);
 
   res.json({
     clients: masquerCoordonnees(clients, req.utilisateur!.role),
     total,
+    /* Combien de fiches portent la preuve d'un depot d'offre, sur l'ensemble
+       du perimetre visible et non sur la page affichee. */
+    couverture: { total: totalPerimetre, avecDecharge },
     page: pageNum,
     pageSize: pageSizeNum,
   });
@@ -395,4 +424,150 @@ clientsRouter.delete("/:id", requirePermission("clients.supprimer"), async (req,
   } catch (err) {
     res.status(400).json({ error: "Impossible de supprimer le client.", details: String(err) });
   }
+});
+
+
+/* ------------------------------------------------- Décharges de dépôt d'offre
+
+   La preuve qu'une offre de services a été remise à un prospect. Jamais
+   obligatoire : une fiche sans décharge reste une fiche valable.
+*/
+
+/** Le client, s'il est dans le périmètre du lecteur. */
+async function clientDuPerimetre(id: string, utilisateur: { id: string; role: RoleUtilisateur }) {
+  return prisma.client.findFirst({
+    where: avecPerimetre({ id }, utilisateur),
+    select: { id: true, nom: true },
+  });
+}
+
+clientsRouter.get("/:id/decharges", async (req, res) => {
+  const client = await clientDuPerimetre(req.params.id, req.utilisateur!);
+  if (!client) return res.status(404).json({ error: "Client introuvable." });
+
+  const decharges = await prisma.dechargeClient.findMany({
+    where: { clientId: client.id },
+    // Le contenu reste en base : une liste n'a pas à charger les fichiers.
+    select: {
+      id: true, nomFichier: true, typeMime: true, taille: true,
+      objet: true, deposeeLe: true, deposeParNom: true, createdAt: true,
+    },
+    orderBy: { deposeeLe: "desc" },
+  });
+  res.json(decharges);
+});
+
+clientsRouter.post("/:id/decharges", deposer.single("fichier"), async (req, res) => {
+  /* Déposer une décharge, c'est documenter sa propre prospection : le droit
+     de modifier une fiche suffit, et exiger davantage reviendrait à empêcher
+     le commercial de prouver ce qu'il a fait. */
+  if (!peut(req.utilisateur!.role, "clients.modifier")) {
+    return res.status(403).json({ error: "Votre rôle ne permet pas de modifier une fiche client." });
+  }
+
+  const client = await clientDuPerimetre(req.params.id, req.utilisateur!);
+  if (!client) return res.status(404).json({ error: "Client introuvable." });
+
+  const fichier = req.file;
+  if (!fichier) return res.status(400).json({ error: "Aucun fichier reçu." });
+
+  if (!typeDechargeAccepte(fichier.mimetype)) {
+    return res.status(400).json({
+      error: "TYPE_REFUSE",
+      message: `Seuls les PDF et les images sont acceptés (${EXTENSIONS_DECHARGE}).`,
+    });
+  }
+
+  const corps = req.body as Record<string, string | undefined>;
+  const deposeeLe = dateDeDepot(corps.deposeeLe);
+  if (!deposeeLe) {
+    return res.status(400).json({
+      error: "DATE_INVALIDE",
+      message: "La date de dépôt doit être réelle et ne peut pas être dans l'avenir.",
+    });
+  }
+
+  const moi = await prisma.utilisateur.findUnique({
+    where: { id: req.utilisateur!.id },
+    select: { nomComplet: true },
+  });
+
+  const decharge = await prisma.dechargeClient.create({
+    data: {
+      clientId: client.id,
+      nomFichier: fichier.originalname.slice(0, 255),
+      typeMime: fichier.mimetype,
+      taille: fichier.size,
+      contenu: fichier.buffer,
+      objet: (corps.objet ?? "").trim().slice(0, 150) || null,
+      deposeeLe,
+      deposeParId: req.utilisateur!.id,
+      deposeParNom: moi?.nomComplet ?? null,
+    },
+    select: { id: true, nomFichier: true, taille: true, objet: true, deposeeLe: true, deposeParNom: true },
+  });
+
+  res.status(201).json(decharge);
+});
+
+clientsRouter.get("/decharges/:dechargeId/fichier", async (req, res) => {
+  const decharge = await prisma.dechargeClient.findUnique({
+    where: { id: req.params.dechargeId },
+    select: { nomFichier: true, typeMime: true, contenu: true, clientId: true },
+  });
+  if (!decharge) return res.status(404).json({ error: "Décharge introuvable." });
+
+  // Le périmètre vaut pour le fichier comme pour la fiche qui le porte.
+  const client = await clientDuPerimetre(decharge.clientId, req.utilisateur!);
+  if (!client) return res.status(404).json({ error: "Décharge introuvable." });
+
+  res.setHeader("Content-Type", decharge.typeMime);
+  /* nosniff et attachment : ces octets viennent du terrain et repartent vers
+     un navigateur. Les laisser s'ouvrir dans la page serait offrir au premier
+     fichier mal formé l'origine de l'application. */
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader(
+    "Content-Disposition",
+    `attachment; filename*=UTF-8''${encodeURIComponent(decharge.nomFichier)}`
+  );
+  res.send(Buffer.from(decharge.contenu));
+});
+
+clientsRouter.delete("/decharges/:dechargeId", async (req, res) => {
+  /* Une décharge est une preuve, et la force de vente ne retranche rien de la
+     base : la retirer relève de la direction, comme la suppression d'une
+     fiche. Un commercial qui s'est trompé de fichier en dépose un autre, les
+     deux restent, et c'est la bonne issue. */
+  if (!peut(req.utilisateur!.role, "clients.supprimer")) {
+    return res.status(403).json({
+      error: "Une décharge est une preuve de dépôt : seule la direction peut la retirer.",
+    });
+  }
+
+  const decharge = await prisma.dechargeClient.findUnique({
+    where: { id: req.params.dechargeId },
+    select: { id: true },
+  });
+  if (!decharge) return res.status(404).json({ error: "Décharge introuvable." });
+
+  await prisma.dechargeClient.delete({ where: { id: decharge.id } });
+  res.status(204).send();
+});
+
+/**
+ * Un fichier trop gros ou refusé par multer remonte ici.
+ *
+ * Sans ce filet, l'erreur part dans le gestionnaire par défaut d'Express, qui
+ * répond une page HTML : l'interface lirait une pile d'appels à la place du
+ * message, et le commercial n'apprendrait pas que son scan dépasse la limite.
+ */
+clientsRouter.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+  if (err instanceof MulterError) {
+    const message =
+      err.code === "LIMIT_FILE_SIZE"
+        ? `Ce fichier dépasse ${Math.round(TAILLE_MAX_DECHARGE / (1024 * 1024))} Mo.`
+        : "Ce fichier n'a pas pu être lu.";
+    return res.status(400).json({ error: "FICHIER_REFUSE", message });
+  }
+  next(err);
 });

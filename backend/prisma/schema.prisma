@@ -43,6 +43,7 @@ model Client {
   opportunites   Opportunite[]
   cotations      DemandeCotation[]
   grandCompte    GrandCompte?
+  decharges      DechargeClient[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1539,4 +1540,43 @@ model MouvementGrandCompte {
   createdAt DateTime @default(now())
 
   @@index([grandCompteId])
+}
+
+/// La decharge signee par un prospect a qui une offre de services a ete remise.
+///
+/// Preuve du depot, et rien d'autre : elle atteste qu'une offre est passee
+/// entre les mains du client, a une date, remise par quelqu'un. Elle n'est
+/// jamais obligatoire. Certaines entreprises imposent un circuit d'accuse de
+/// reception, d'autres signent sur le pas de la porte, et une fiche sans
+/// decharge reste une fiche valable.
+///
+/// Plusieurs par client, et non une colonne sur Client : un commercial depose
+/// plusieurs offres au fil des annees, et remplacer la preuve de la premiere
+/// par celle de la seconde effacerait ce qu'on cherche precisement a garder.
+///
+/// Contenu en base comme les pieces des cotations, et pour la meme raison :
+/// un volume persistant oublie au deploiement perdrait les fichiers sans rien
+/// dire, alors que la sauvegarde de la base les emporte avec elle.
+model DechargeClient {
+  id       String @id @default(uuid())
+  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId String
+
+  nomFichier String
+  typeMime   String
+  taille     Int
+  contenu    Bytes
+
+  /// Ce que le commercial a remis, en une ligne : « Offre parc informatique ».
+  objet     String?
+  /// Date du depot effectif, qui n'est pas celle du televersement : une
+  /// decharge signee lundi peut etre scannee vendredi.
+  deposeeLe DateTime
+
+  deposeParId  String?
+  deposeParNom String?
+
+  createdAt DateTime @default(now())
+
+  @@index([clientId])
 }

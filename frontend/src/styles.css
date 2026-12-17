@@ -12088,3 +12088,195 @@ button.encart:hover .encart-invite {
   color: var(--danger);
   font-weight: 550;
 }
+
+/* ------------------------------------- Decharge de depot d'offre de services
+   La preuve qu'une offre a ete remise. Le bloc est encadre sans etre criard :
+   il doit se voir dans le formulaire sans passer avant le nom du client.
+   Noms verifies absents de la feuille avant ajout. */
+
+.decharge-bloc {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  background: var(--bg-2, #f9f8f7);
+}
+
+.decharge-tete {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.decharge-titre {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Dit d'emblee que rien n'est exige : sans cette mention, un champ de fichier
+   encadre se lit comme une obligation et fait renoncer a enregistrer. */
+.decharge-option {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.decharge-aide {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  line-height: 1.55;
+  margin: 4px 0 10px;
+}
+
+.decharge-liste {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+
+.decharge-liste li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.decharge-liste li:last-child {
+  border-bottom: 0;
+}
+
+.decharge-ok {
+  color: var(--success);
+  flex: none;
+}
+
+.decharge-ligne {
+  flex: 1;
+  min-width: 0;
+}
+
+.decharge-nom {
+  display: block;
+  font-size: 13px;
+  font-weight: 550;
+  color: inherit;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.decharge-nom {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+}
+
+button.decharge-nom:hover {
+  color: var(--brand);
+}
+
+.decharge-meta {
+  display: block;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.decharge-choisi {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--brand);
+  border-radius: 8px;
+  background: var(--brand-100);
+}
+
+/* Le champ de fichier natif est illisible et impossible a styler : il reste
+   dans la page pour le clavier, et ce bouton le declenche. */
+.decharge-depot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--ink-2);
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.decharge-depot:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.decharge-limite {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.decharge-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.decharge-refus {
+  margin: 10px 0;
+}
+
+.icone-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  flex: none;
+}
+
+.icone-action:hover {
+  background: var(--border);
+  color: var(--ink-1, inherit);
+}
+
+.icone-danger:hover {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* La couverture en decharges, dans l'entete : un chiffre qui se lit, et qui
+   filtre la liste quand on le touche. */
+.head-couverture {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 3px;
+}
+
+.head-couverture:hover {
+  color: var(--brand);
+  text-decoration-color: currentColor;
+}

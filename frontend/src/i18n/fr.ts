@@ -269,6 +269,31 @@ export const fr = {
   "perm.grandsComptes.arbitrer.detail":
     "Confier un grand compte, le prolonger, le transférer ou le sortir du dispositif.",
 
+  /* --- Décharges de dépôt d'offre de services --- */
+  "dech.titre": "Décharge de dépôt d'offre",
+  "dech.facultatif": "Facultatif",
+  "dech.aide":
+    "L'accusé de réception signé par le client quand vous lui remettez une offre de services. Joignez-le si vous l'avez ; une fiche sans décharge reste valable.",
+  "dech.choisir": "Joindre une décharge",
+  "dech.ajouterUneAutre": "Joindre une autre décharge",
+  "dech.limite": "PDF ou image, 2 Mo maximum",
+  "dech.retirer": "Retirer",
+  "dech.telecharger": "Télécharger",
+  "dech.objet": "Objet de l'offre",
+  "dech.objetExemple": "Offre parc informatique",
+  "dech.date": "Date du dépôt",
+  "dech.deposeeLe": "Déposée le {date}",
+  "dech.refusTaille": "Ce fichier fait {poids} et dépasse la limite de 2 Mo. Scannez en noir et blanc, ou réduisez la photo.",
+  "dech.refusType": "Seuls les PDF et les images sont acceptés.",
+  "dech.echecApresEnregistrement":
+    "La fiche est enregistrée, mais la décharge n'a pas pu être jointe : {motif} Rouvrez la fiche pour réessayer.",
+  "clients.filtreDecharge": "Décharge",
+  "clients.dechargeAvec": "Offre déposée",
+  "clients.dechargeSans": "Sans décharge",
+  "clients.dechargeTous": "Toutes les fiches",
+  "clients.couvertureUne": "1 fiche sur {total} porte une décharge",
+  "clients.couverture": "{n} fiches sur {total} portent une décharge",
+  "clients.colDecharge": "Offre",
   "clients.hubSousTitre": "Votre base client et les comptes à fort potentiel",
   "clients.hubPortefeuilleGroupe": "Portefeuille du groupe",
   "clients.hubPortefeuilleLibelle":

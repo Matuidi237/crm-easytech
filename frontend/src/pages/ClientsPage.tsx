@@ -77,6 +77,10 @@ export default function ClientsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [clients, setClients] = useState<Client[]>([]);
   const [total, setTotal] = useState(0);
+  /* Combien de fiches portent la preuve d'un depot d'offre. Compte sur tout
+     le perimetre visible et non sur la page : c'est une couverture, pas un
+     decompte de lignes affichees. */
+  const [couverture, setCouverture] = useState({ total: 0, avecDecharge: 0 });
   const [page, setPage] = useState(1);
   const [tri, setTri] = useState<Tri>({ champ: "nom", ordre: "asc" });
   const [facets, setFacets] = useState<Facets>({ pays: [], villes: [], secteurs: [], commerciaux: [] });
@@ -120,6 +124,7 @@ export default function ClientsPage() {
       .then((res) => {
         setClients(res.clients);
         setTotal(res.total);
+        setCouverture(res.couverture);
         setSelection(new Set());
       })
       .catch((e) => setError(e.message))
@@ -318,6 +323,23 @@ export default function ClientsPage() {
             {/* Dire d'emblée pourquoi la liste est courte : sans cette phrase,
                 un commercial croit la base vide et redemande un import. */}
             {perimetreRestreint && <span className="head-perimetre">{t("clients.perimetreNote")}</span>}
+            {/* La couverture en decharges se lit sans ouvrir de filtre : c'est
+                la question que pose le responsable chaque semaine. */}
+            {!loading && couverture.total > 0 && (
+              <button
+                type="button"
+                className="head-couverture"
+                onClick={() => updateFilter("decharge", filters.decharge === "avec" ? "" : "avec")}
+                title={t("clients.dechargeAvec")}
+              >
+                {couverture.avecDecharge === 1
+                  ? t("clients.couvertureUne", { total: nombre(couverture.total) })
+                  : t("clients.couverture", {
+                      n: nombre(couverture.avecDecharge),
+                      total: nombre(couverture.total),
+                    })}
+              </button>
+            )}
           </div>
         </div>
         <div className="head-actions">
@@ -387,6 +409,31 @@ export default function ClientsPage() {
             placeholder={t("clients.filtreSecteur")}
             videLibelle={t("clients.filtreSecteur")}
             recherche
+          />
+
+          {/* La decharge : savoir d'un geste chez combien de prospects une
+              offre a ete deposee, et lesquels attendent encore. */}
+          {/* La liste deroulante maison ne porte que des chaines : le
+              libelle EST la valeur. La correspondance se fait donc ici, plutot
+              que d'ouvrir le composant a des couples pour un seul filtre. */}
+          <ListeDeroulante
+            id="filtre-decharge"
+            valeur={
+              filters.decharge === "avec"
+                ? t("clients.dechargeAvec")
+                : filters.decharge === "sans"
+                  ? t("clients.dechargeSans")
+                  : ""
+            }
+            options={[t("clients.dechargeAvec"), t("clients.dechargeSans")]}
+            onChange={(v) =>
+              updateFilter(
+                "decharge",
+                v === t("clients.dechargeAvec") ? "avec" : v === t("clients.dechargeSans") ? "sans" : ""
+              )
+            }
+            placeholder={t("clients.filtreDecharge")}
+            videLibelle={t("clients.dechargeTous")}
           />
 
           {!perimetreRestreint && facets.commerciaux.length > 0 && (
