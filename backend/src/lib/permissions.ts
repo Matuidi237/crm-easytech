@@ -19,6 +19,7 @@ export const PERMISSIONS = [
   "clients.modifier",
   "clients.supprimer",
   "clients.importer",
+  "grandsComptes.arbitrer",
   "clients.exporter",
   "clients.coordonnees", // voir emails et téléphones des fiches
   "acces.accorder", // ouvrir l'accès d'un client à un commercial
@@ -86,6 +87,7 @@ export const CATALOGUE_PERMISSIONS: { cle: Permission; groupe: string }[] = [
   { cle: "clients.modifier", groupe: "Clients" },
   { cle: "clients.supprimer", groupe: "Clients" },
   { cle: "clients.importer", groupe: "Clients" },
+  { cle: "grandsComptes.arbitrer", groupe: "Clients" },
   { cle: "clients.exporter", groupe: "Clients" },
   { cle: "clients.coordonnees", groupe: "Clients" },
   { cle: "acces.accorder", groupe: "Accès" },
@@ -144,6 +146,10 @@ const MATRICE_PAR_DEFAUT: Record<RoleUtilisateur, Permission[]> = {
    */
   RESPONSABLE_COMMERCIAL: [
     "clients.voirTous",
+    /* Il distribue les grands comptes et tranche quand l'echeance tombe.
+       C'est la decision d'encadrement par excellence : elle retire un compte
+       a quelqu'un pour le confier a un autre. */
+    "grandsComptes.arbitrer",
     "clients.creer",
     "clients.modifier",
     "clients.importer",

@@ -264,6 +264,113 @@ export const fr = {
 
   "champ.emailSupplementaire": "Contact supplémentaire",
   "champ.telephoneSupplementaire": "Numéro supplémentaire",
+  /* --- Grands comptes : attribution, echeance, arbitrage --- */
+  "perm.grandsComptes.arbitrer.libelle": "Arbitrer les grands comptes",
+  "perm.grandsComptes.arbitrer.detail":
+    "Confier un grand compte, le prolonger, le transférer ou le sortir du dispositif.",
+
+  "gc.encartGroupe": "Portefeuille du groupe",
+  "gc.encartArbitrage": "Arbitrage",
+  "gc.encartMiens": "Mes grands comptes",
+  "gc.arbitrageTitre": "Arbitrage des grands comptes",
+  "gc.arbitrageSousTitre":
+    "Un compte sans vente depuis trois mois revient ici. Prolongez-le de quatre semaines, confiez-le à un autre commercial, ou sortez-le du dispositif.",
+  "gc.miensTitre": "Mes grands comptes",
+  "gc.miensSousTitre":
+    "Chaque compte doit donner lieu à une vente dans les trois mois. Une vente relance le délai pour trois mois pleins.",
+
+  "gc.etat.EN_COURS": "En cours",
+  "gc.etat.BIENTOT_ECHU": "Échéance proche",
+  "gc.etat.EN_ARBITRAGE": "En arbitrage",
+  "gc.etat.LIBERE": "Hors dispositif",
+  "gc.joursRestants": "jours restants",
+  "gc.joursDeRetard": "jours de retard",
+  "gc.horsDispositif": "Hors dispositif",
+  "gc.aucuneVente": "Aucune vente sur ce cycle",
+  "gc.derniereVente": "Dernière vente le {date}",
+  "gc.surAttendus": "grands comptes sur les {n} attendus",
+  "gc.ouvrirFiche": "Ouvrir la fiche",
+
+  "gc.enArbitrageTitreUn": "1 compte en arbitrage",
+  "gc.enArbitrageTitre": "{n} comptes en arbitrage",
+  "gc.enArbitrageTexteCommercial":
+    "Le délai est dépassé sans vente. Votre responsable va maintenant trancher : un sursis de quatre semaines, ou un transfert à un collègue. Une vente enregistrée maintenant pèse dans sa décision.",
+  "gc.bientotEchusTexteUn":
+    "1 compte arrive à échéance dans moins de trois semaines. Sans vente d'ici là, il partira en arbitrage.",
+  "gc.bientotEchusTexte":
+    "{n} comptes arrivent à échéance dans moins de trois semaines. Sans vente d'ici là, ils partiront en arbitrage.",
+  "gc.noteArbitrage": "Échéance dépassée depuis le {date}.",
+  "gc.noteBientot": "À traiter avant le {date}.",
+  "gc.aucunCompteTitre": "Aucun grand compte",
+  "gc.aucunCompteTexte":
+    "Votre responsable ne vous en a pas encore confié. Votre portefeuille habituel reste accessible dans l'autre encart.",
+
+  "gc.nEnArbitrage": "{n} en arbitrage",
+  "gc.nBientot": "{n} bientôt échus",
+  "gc.attribuerA": "Confier un compte à {nom}",
+  "gc.filtreArbitrage": "À arbitrer",
+  "gc.filtreBientot": "Échéance proche",
+  "gc.filtreTous": "Tous",
+  "gc.rienAArbitrerTitre": "Aucun arbitrage en attente",
+  "gc.rienAArbitrerTexte": "Tous les grands comptes de votre équipe sont dans les délais.",
+  "gc.listeVideTitre": "Aucun compte dans cette vue",
+  "gc.listeVideTexte": "Choisissez un commercial ci-dessus pour lui confier un grand compte.",
+
+  "gc.repartitionTitre": "Répartition de l'équipe",
+  "gc.repartitionTexte":
+    "Choisissez un commercial pour lui confier un grand compte de plus. Seuls les clients de son territoire, qui ne sont pas déjà des grands comptes, lui seront proposés.",
+  "gc.colCompte": "Compte",
+  "gc.colTitulaire": "Titulaire",
+  "gc.colCycle": "Cycle",
+  "gc.colDerniereVente": "Dernière vente",
+  "gc.colDecision": "Décision",
+  "gc.dejaProlonge": "Déjà prolongé",
+  "gc.dejaProlongeAide":
+    "Ce compte a déjà eu ses quatre semaines. La règle n'en accorde qu'une fois : transférez-le ou sortez-le du dispositif.",
+  "gc.prolonger": "Prolonger",
+  "gc.transferer": "Transférer",
+  "gc.liberer": "Retirer",
+
+  "gc.titrePROLONGER": "Prolonger de quatre semaines",
+  "gc.titreTRANSFERER": "Transférer le compte",
+  "gc.titreLIBERER": "Retirer du dispositif",
+  "gc.expliquePROLONGER":
+    "Le titulaire garde le compte quatre semaines de plus, à compter d'aujourd'hui. Ce sursis ne peut être accordé qu'une seule fois.",
+  "gc.expliqueTRANSFERER":
+    "Le compte et la fiche client passent au commercial désigné, qui repart sur un cycle de trois mois pleins.",
+  "gc.expliqueLIBERER":
+    "Le compte sort du dispositif des grands comptes et cesse d'avoir une échéance. La fiche client reste chez son commercial actuel.",
+  "gc.confirmerPROLONGER": "Accorder quatre semaines",
+  "gc.confirmerTRANSFERER": "Transférer",
+  "gc.confirmerLIBERER": "Retirer du dispositif",
+  "gc.motifExemplePROLONGER": "Négociation en cours, offre remise la semaine dernière.",
+  "gc.motifExempleTRANSFERER": "Aucun contact établi en trois mois, le compte est au point mort.",
+  "gc.motifExempleLIBERER": "Le client a internalisé ses achats, plus de potentiel à court terme.",
+  "gc.motif": "Motif de la décision",
+  "gc.facultatif": "(facultatif)",
+  "gc.versQui": "Confier à",
+  "gc.choisirCommercial": "Choisir un commercial",
+  "gc.echeanceLe": "Échéance",
+  "gc.historique": "Historique du compte",
+  "gc.mouvement.ATTRIBUTION": "Attribué",
+  "gc.mouvement.PROLONGATION": "Prolongé",
+  "gc.mouvement.TRANSFERT": "Transféré",
+  "gc.mouvement.LIBERATION": "Retiré du dispositif",
+
+  "gc.attribuerTitre": "Confier un grand compte",
+  "gc.attribuerTerritoire":
+    "Seuls les clients du territoire ({pays}) sont proposés, et uniquement ceux qui ne sont pas déjà des grands comptes. Les plus gros chiffres d'affaires viennent en premier.",
+  "gc.attribuerSansPays":
+    "Ce commercial n'a pas de pays renseigné : tous les clients disponibles sont proposés. Renseignez son pays dans sa fiche pour restreindre la liste.",
+  "gc.chercherClient": "Chercher un client",
+  "gc.chercherExemple": "Nom de l'entreprise",
+  "gc.aucunCandidat": "Aucun client disponible ne correspond.",
+  "gc.confirmerAttribution": "Confier ce compte",
+
+  "gc.faitProlonge": "{nom} reste confié jusqu'au {date}.",
+  "gc.faitTransfere": "{nom} est désormais suivi par {vers}.",
+  "gc.faitLibere": "{nom} est sorti du dispositif des grands comptes.",
+  "gc.faitAttribue": "{nom} est confié à {vers} pour trois mois.",
   "import.titre": "Importer des clients",
   "import.sousTitre": "Ajoutez des clients depuis un fichier CSV, Excel ou JSON.",
   "import.voirClients": "Voir les clients",

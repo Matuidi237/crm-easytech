@@ -264,6 +264,113 @@ export const en: Record<keyof typeof fr, string> = {
 
   "champ.emailSupplementaire": "Additional contact",
   "champ.telephoneSupplementaire": "Additional number",
+  /* --- Key accounts: assignment, deadline, arbitration --- */
+  "perm.grandsComptes.arbitrer.libelle": "Arbitrate key accounts",
+  "perm.grandsComptes.arbitrer.detail":
+    "Assign a key account, extend it, transfer it or take it out of the scheme.",
+
+  "gc.encartGroupe": "Group portfolio",
+  "gc.encartArbitrage": "Arbitration",
+  "gc.encartMiens": "My key accounts",
+  "gc.arbitrageTitre": "Key account arbitration",
+  "gc.arbitrageSousTitre":
+    "An account with no sale for three months comes back here. Extend it by four weeks, hand it to another sales rep, or take it out of the scheme.",
+  "gc.miensTitre": "My key accounts",
+  "gc.miensSousTitre":
+    "Each account must lead to a sale within three months. A sale restarts the clock for three full months.",
+
+  "gc.etat.EN_COURS": "Running",
+  "gc.etat.BIENTOT_ECHU": "Deadline near",
+  "gc.etat.EN_ARBITRAGE": "In arbitration",
+  "gc.etat.LIBERE": "Out of scheme",
+  "gc.joursRestants": "days left",
+  "gc.joursDeRetard": "days overdue",
+  "gc.horsDispositif": "Out of scheme",
+  "gc.aucuneVente": "No sale in this cycle",
+  "gc.derniereVente": "Last sale on {date}",
+  "gc.surAttendus": "key accounts out of the {n} expected",
+  "gc.ouvrirFiche": "Open the record",
+
+  "gc.enArbitrageTitreUn": "1 account in arbitration",
+  "gc.enArbitrageTitre": "{n} accounts in arbitration",
+  "gc.enArbitrageTexteCommercial":
+    "The deadline passed with no sale. Your manager now decides: a four-week reprieve, or a transfer to a colleague. A sale recorded now weighs in that decision.",
+  "gc.bientotEchusTexteUn":
+    "1 account reaches its deadline in less than three weeks. Without a sale by then, it goes to arbitration.",
+  "gc.bientotEchusTexte":
+    "{n} accounts reach their deadline in less than three weeks. Without a sale by then, they go to arbitration.",
+  "gc.noteArbitrage": "Deadline passed on {date}.",
+  "gc.noteBientot": "To be handled before {date}.",
+  "gc.aucunCompteTitre": "No key account",
+  "gc.aucunCompteTexte":
+    "Your manager has not assigned any yet. Your usual portfolio stays available in the other panel.",
+
+  "gc.nEnArbitrage": "{n} in arbitration",
+  "gc.nBientot": "{n} due soon",
+  "gc.attribuerA": "Assign an account to {nom}",
+  "gc.filtreArbitrage": "To arbitrate",
+  "gc.filtreBientot": "Deadline near",
+  "gc.filtreTous": "All",
+  "gc.rienAArbitrerTitre": "No arbitration pending",
+  "gc.rienAArbitrerTexte": "Every key account on your team is within its deadline.",
+  "gc.listeVideTitre": "No account in this view",
+  "gc.listeVideTexte": "Pick a sales rep above to assign a key account.",
+
+  "gc.repartitionTitre": "Team allocation",
+  "gc.repartitionTexte":
+    "Pick a sales rep to assign one more key account. Only clients in their territory that are not key accounts already will be offered.",
+  "gc.colCompte": "Account",
+  "gc.colTitulaire": "Holder",
+  "gc.colCycle": "Cycle",
+  "gc.colDerniereVente": "Last sale",
+  "gc.colDecision": "Decision",
+  "gc.dejaProlonge": "Already extended",
+  "gc.dejaProlongeAide":
+    "This account has already had its four weeks. The rule allows it only once: transfer it or take it out of the scheme.",
+  "gc.prolonger": "Extend",
+  "gc.transferer": "Transfer",
+  "gc.liberer": "Remove",
+
+  "gc.titrePROLONGER": "Extend by four weeks",
+  "gc.titreTRANSFERER": "Transfer the account",
+  "gc.titreLIBERER": "Remove from the scheme",
+  "gc.expliquePROLONGER":
+    "The holder keeps the account four more weeks, counted from today. This reprieve can only be granted once.",
+  "gc.expliqueTRANSFERER":
+    "The account and the client record move to the chosen sales rep, who starts a full three-month cycle.",
+  "gc.expliqueLIBERER":
+    "The account leaves the key account scheme and no longer has a deadline. The client record stays with its current sales rep.",
+  "gc.confirmerPROLONGER": "Grant four weeks",
+  "gc.confirmerTRANSFERER": "Transfer",
+  "gc.confirmerLIBERER": "Remove from the scheme",
+  "gc.motifExemplePROLONGER": "Negotiation under way, quote sent last week.",
+  "gc.motifExempleTRANSFERER": "No contact established in three months, the account is at a standstill.",
+  "gc.motifExempleLIBERER": "The client brought purchasing in house, no short-term potential.",
+  "gc.motif": "Reason for the decision",
+  "gc.facultatif": "(optional)",
+  "gc.versQui": "Assign to",
+  "gc.choisirCommercial": "Choose a sales rep",
+  "gc.echeanceLe": "Deadline",
+  "gc.historique": "Account history",
+  "gc.mouvement.ATTRIBUTION": "Assigned",
+  "gc.mouvement.PROLONGATION": "Extended",
+  "gc.mouvement.TRANSFERT": "Transferred",
+  "gc.mouvement.LIBERATION": "Removed from the scheme",
+
+  "gc.attribuerTitre": "Assign a key account",
+  "gc.attribuerTerritoire":
+    "Only clients in the territory ({pays}) are offered, and only those that are not key accounts already. The largest revenues come first.",
+  "gc.attribuerSansPays":
+    "This sales rep has no country set: every available client is offered. Set their country in their profile to narrow the list.",
+  "gc.chercherClient": "Search for a client",
+  "gc.chercherExemple": "Company name",
+  "gc.aucunCandidat": "No available client matches.",
+  "gc.confirmerAttribution": "Assign this account",
+
+  "gc.faitProlonge": "{nom} stays assigned until {date}.",
+  "gc.faitTransfere": "{nom} is now handled by {vers}.",
+  "gc.faitLibere": "{nom} has left the key account scheme.",
+  "gc.faitAttribue": "{nom} is assigned to {vers} for three months.",
   "import.titre": "Import clients",
   "import.sousTitre": "Add clients from a CSV, Excel or JSON file.",
   "import.voirClients": "View the clients",

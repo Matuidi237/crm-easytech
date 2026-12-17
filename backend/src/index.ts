@@ -3,6 +3,7 @@ import cors from "cors";
 import { prisma } from "./lib/prisma.js";
 import { clientsRouter } from "./routes/clients.js";
 import { importRouter } from "./routes/import.js";
+import { grandsComptesRouter } from "./routes/grandsComptes.js";
 import { authRouter } from "./routes/auth.js";
 import { newslettersRouter } from "./routes/newsletters.js";
 import { utilisateursRouter } from "./routes/utilisateurs.js";
@@ -40,6 +41,9 @@ app.use(express.json({ limit: "5mb" }));
 app.use("/api/auth", authRouter);
 app.use("/api/clients", requireAuth, clientsRouter);
 app.use("/api/import", requireAuth, importRouter);
+/* Pas de capacite au montage : « /miens » doit rester ouvert au commercial,
+   seules les routes d'arbitrage exigent « grandsComptes.arbitrer ». */
+app.use("/api/grands-comptes", requireAuth, grandsComptesRouter);
 app.use("/api/newsletters", requireAuth, requirePermission("newsletters.voir"), newslettersRouter);
 app.use("/api/utilisateurs", requireAuth, requirePermission("utilisateurs.gerer"), utilisateursRouter);
 app.use("/api/acces", requireAuth, accesRouter);

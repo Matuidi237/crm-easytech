@@ -25,6 +25,7 @@ export type Role = (typeof ROLES)[number];
 
 export type Permission =
   | "clients.voirTous" | "clients.creer" | "clients.modifier" | "clients.supprimer"
+  | "grandsComptes.arbitrer"
   | "clients.importer" | "clients.exporter" | "clients.coordonnees"
   | "acces.accorder"
   | "newsletters.voir" | "newsletters.creer" | "newsletters.envoyer"
@@ -2473,4 +2474,139 @@ export async function fetchFichePays(iso: string) {
   if (res.status === 404) throw new Error("Aucune activité sur ce marché.");
   if (!res.ok) throw new Error("Erreur lors du chargement du marché.");
   return res.json() as Promise<FichePays>;
+}
+
+/* ------------------------------------------------------- Grands comptes */
+
+export type EtatGrandCompte = "EN_COURS" | "BIENTOT_ECHU" | "EN_ARBITRAGE" | "LIBERE";
+
+export type GrandCompte = {
+  id: string;
+  client: {
+    id: string;
+    nom: string;
+    ville: string | null;
+    pays: string | null;
+    secteurActivite: string | null;
+    emailContact: string | null;
+    telephone: string | null;
+    chiffreAffaires: string | number | null;
+  };
+  titulaireId: string | null;
+  titulaireNom: string | null;
+  attribueParNom: string | null;
+  debutCycle: string;
+  derniereVente: string | null;
+  etat: EtatGrandCompte;
+  echeance: string | null;
+  joursRestants: number | null;
+  referenceCycle: string | null;
+  relanceParUneVente: boolean;
+  prolongeable: boolean;
+};
+
+export type MembreEquipeGC = {
+  id: string;
+  nomComplet: string;
+  pays: string | null;
+  total: number;
+  enArbitrage: number;
+  bientotEchus: number;
+};
+
+export type MouvementGrandCompte = {
+  id: string;
+  type: "ATTRIBUTION" | "PROLONGATION" | "TRANSFERT" | "LIBERATION";
+  auteurNom: string | null;
+  deNom: string | null;
+  versNom: string | null;
+  motif: string | null;
+  createdAt: string;
+};
+
+export type CandidatGrandCompte = {
+  id: string;
+  nom: string;
+  ville: string | null;
+  pays: string | null;
+  secteurActivite: string | null;
+  chiffreAffaires: string | number | null;
+  proprietaire: { nomComplet: string } | null;
+};
+
+/** Erreur metier de l'arbitrage : le serveur nomme le refus. */
+export type ErreurArbitrage = Error & { code?: string };
+
+async function lireErreur(res: Response, defaut: string): Promise<never> {
+  const corps = await res.json().catch(() => ({}));
+  const e: ErreurArbitrage = new Error(corps.message ?? corps.error ?? defaut);
+  e.code = corps.error;
+  throw e;
+}
+
+export async function fetchMesGrandsComptes() {
+  const res = await authedFetch("/api/grands-comptes/miens");
+  if (!res.ok) throw new Error("Erreur lors du chargement des grands comptes.");
+  return res.json() as Promise<{ comptes: GrandCompte[]; attendu: number; enArbitrage: number }>;
+}
+
+export async function fetchGrandsComptes() {
+  const res = await authedFetch("/api/grands-comptes");
+  if (!res.ok) throw new Error("Erreur lors du chargement des grands comptes.");
+  return res.json() as Promise<{ comptes: GrandCompte[]; attendu: number; equipe: MembreEquipeGC[] }>;
+}
+
+export async function fetchCandidatsGrandCompte(q: string, pour: string) {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (pour) params.set("pour", pour);
+  const res = await authedFetch(`/api/grands-comptes/candidats?${params}`);
+  if (!res.ok) throw new Error("Erreur lors de la recherche de clients.");
+  return res.json() as Promise<CandidatGrandCompte[]>;
+}
+
+export async function attribuerGrandCompte(clientId: string, titulaireId: string) {
+  const res = await authedFetch("/api/grands-comptes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ clientId, titulaireId }),
+  });
+  if (!res.ok) await lireErreur(res, "Attribution impossible.");
+  return res.json() as Promise<{ id: string }>;
+}
+
+export async function prolongerGrandCompte(id: string, motif: string) {
+  const res = await authedFetch(`/api/grands-comptes/${id}/prolonger`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ motif }),
+  });
+  if (!res.ok) await lireErreur(res, "Prolongation impossible.");
+  return res.json() as Promise<{ prolongeJusquau: string }>;
+}
+
+export async function transfererGrandCompte(id: string, versUtilisateurId: string, motif: string) {
+  const res = await authedFetch(`/api/grands-comptes/${id}/transferer`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ versUtilisateurId, motif }),
+  });
+  if (!res.ok) await lireErreur(res, "Transfert impossible.");
+  return res.json() as Promise<{ ok: true }>;
+}
+
+export async function libererGrandCompte(id: string, motif: string) {
+  const res = await authedFetch(`/api/grands-comptes/${id}/liberer`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ motif }),
+  });
+  if (!res.ok) await lireErreur(res, "Liberation impossible.");
+  return res.json() as Promise<{ ok: true }>;
+}
+
+export async function fetchMouvementsGrandCompte(id: string) {
+  const res = await authedFetch(`/api/grands-comptes/${id}/mouvements`);
+  if (!res.ok) throw new Error("Erreur lors du chargement de l'historique.");
+  return res.json() as Promise<MouvementGrandCompte[]>;
 }

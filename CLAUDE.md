@@ -133,6 +133,32 @@ territoriale se contourne par le volume. Le lot garde son auteur
 être cloisonnée : elle a longtemps montré à tout compte connecté les noms de
 fichiers de tous les autres.
 
+**Un grand compte se garde par la vente, et son état ne se stocke pas.**
+Dispositif applicable au 1er janvier 2027 : le responsable commercial désigne
+dix comptes à fort potentiel par commercial. Sans vente du titulaire dans les
+trois mois, le compte passe en arbitrage ; le responsable prolonge de quatre
+semaines, une seule fois, ou le transfère. Une vente relance un cycle de trois
+mois pleins depuis sa date.
+
+L'échéance se calcule à la lecture (`backend/src/lib/grandsComptes.ts`), elle
+n'est pas une colonne. Un statut en base aurait exigé une tâche de nuit pour
+le faire basculer, et aurait menti entre deux passages : un compte échu serait
+resté « en cours » à l'écran jusqu'au lendemain matin. Le volume le permet,
+seize commerciaux fois dix comptes.
+
+Trois points à ne pas défaire. La prolongation ne raccourcit jamais : si une
+vente est tombée depuis, le cycle qu'elle ouvre l'emporte sur les quatre
+semaines accordées. Seules comptent les ventes DU TITULAIRE sur ce client,
+sinon la commande d'un collègue de passage sauverait un compte qu'il
+n'entretient pas. Et un transfert emporte la fiche client avec lui, sans quoi
+le précédent titulaire garderait un compte qu'il n'a plus à travailler.
+
+Le commercial sortant conserve le compte en lecture pendant l'arbitrage, et
+peut encore y enregistrer une vente : c'est précisément ce qui doit peser dans
+la décision du responsable. Le transfert exige un motif écrit, l'historique
+(`MouvementGrandCompte`) étant ce qui rend un arbitrage défendable trois mois
+plus tard.
+
 **Un coût absent n'est pas un coût nul.** Le commercial enregistre une commande
 validée dans Zoho et ne connaît pas le prix d'achat ; la direction le renseigne
 ensuite. Tant qu'il manque, la vente compte dans le chiffre d'affaires, dans

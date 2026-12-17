@@ -1,5 +1,5 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
   // « native » couvre la machine de développement (Windows), la cible Debian
   // couvre l'image de production. Sans elle, le moteur généré peut ne pas
   // correspondre à celui attendu dans le conteneur.
@@ -12,27 +12,27 @@ datasource db {
 }
 
 model Client {
-  id                String   @id @default(uuid())
-  nom               String
-  adressePhysique   String?
-  ville             String?
-  pays              String?
-  siteWeb           String?
-  emailContact      String?
-  nomContactInterne String?
-  commercialEnCharge String?
-  secteurActivite   String?
-  chiffreAffaires   Decimal? @db.Decimal(18, 2)
-  telephone         String?
-  notes             String?
-  champsPersonnalises Json?  @default("{}")
-  importJob         ImportJob? @relation(fields: [importJobId], references: [id], onDelete: Cascade)
-  importJobId       String?
+  id                  String     @id @default(uuid())
+  nom                 String
+  adressePhysique     String?
+  ville               String?
+  pays                String?
+  siteWeb             String?
+  emailContact        String?
+  nomContactInterne   String?
+  commercialEnCharge  String?
+  secteurActivite     String?
+  chiffreAffaires     Decimal?   @db.Decimal(18, 2)
+  telephone           String?
+  notes               String?
+  champsPersonnalises Json?      @default("{}")
+  importJob           ImportJob? @relation(fields: [importJobId], references: [id], onDelete: Cascade)
+  importJobId         String?
 
   /// Compte qui a créé la fiche. Un commercial voit toujours ses propres
   /// prospects. Le champ texte « commercialEnCharge » reste, lui, purement
   /// informatif : il provient des fichiers importés.
-  proprietaire   Utilisateur? @relation("Proprietaire", fields: [proprietaireId], references: [id], onDelete: SetNull)
+  proprietaire   Utilisateur?      @relation("Proprietaire", fields: [proprietaireId], references: [id], onDelete: SetNull)
   proprietaireId String?
   acces          AccesClient[]
   ventes         Vente[]
@@ -42,9 +42,10 @@ model Client {
   pensesBetes    Note[]
   opportunites   Opportunite[]
   cotations      DemandeCotation[]
+  grandCompte    GrandCompte?
 
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([proprietaireId])
   @@index([pays])
@@ -55,24 +56,24 @@ model Client {
 }
 
 model ImportJob {
-  id           String   @id @default(uuid())
-  nomFichier   String
-  formatSource String
-  nbLignesTotal Int
+  id                String   @id @default(uuid())
+  nomFichier        String
+  formatSource      String
+  nbLignesTotal     Int
   nbLignesImportees Int
-  nbErreurs    Int
-  mappingUtilise Json
-  erreurs      Json?
-  createdAt    DateTime @default(now())
-  clients      Client[]
+  nbErreurs         Int
+  mappingUtilise    Json
+  erreurs           Json?
+  createdAt         DateTime @default(now())
+  clients           Client[]
 
   /// Qui a versé ce lot dans la base centrale. Sans cet auteur, la liste des
   /// imports ne pouvait pas être cloisonnée : tout compte connecté y lisait
   /// les fichiers de tous les autres. Le nom est recopié pour que l'historique
   /// survive à la suppression du compte, comme ailleurs dans le schéma.
-  importePar     Utilisateur? @relation("Imports", fields: [importeParId], references: [id], onDelete: SetNull)
-  importeParId   String?
-  importeParNom  String?
+  importePar    Utilisateur? @relation("Imports", fields: [importeParId], references: [id], onDelete: SetNull)
+  importeParId  String?
+  importeParNom String?
 
   @@index([importeParId])
 }
@@ -94,8 +95,8 @@ enum RoleUtilisateur {
 }
 
 model Utilisateur {
-  id             String          @id @default(uuid())
-  identifiant    String          @unique
+  id             String  @id @default(uuid())
+  identifiant    String  @unique
   nomComplet     String
   email          String?
   fonction       String?
@@ -128,12 +129,12 @@ model Utilisateur {
   /// La colonne reste nullable à dessein : « rien de négocié » et « 3 %
   /// explicitement accordés » ne se confondent pas, et une valeur copiée dans
   /// chaque ligne figerait le barème au jour de la création du compte.
-  tauxCommissionPct Decimal? @db.Decimal(5, 2)
-  role           RoleUtilisateur @default(COMMERCIAL)
-  actif          Boolean         @default(true)
-  dernierAcces   DateTime?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  tauxCommissionPct Decimal?        @db.Decimal(5, 2)
+  role              RoleUtilisateur @default(COMMERCIAL)
+  actif             Boolean         @default(true)
+  dernierAcces      DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
   /// Responsable hiérarchique : un responsable commercial n'administre que
   /// les comptes qui lui sont rattachés.
@@ -150,12 +151,12 @@ model Utilisateur {
   ///
   /// Facultatif dans les deux sens : un prestataire ou un compte technique n'a
   /// pas de dossier RH, et la plupart des employés n'ont pas de compte.
-  employe         Employe?
+  employe Employe?
 
-  saisiesTemps    SaisieTemps[]        @relation("Temps")
-  notesPosees     Note[]               @relation("Notes")
-  opportunites    Opportunite[]        @relation("Opportunites")
-  objectifs       ObjectifCommercial[] @relation("Objectifs")
+  saisiesTemps SaisieTemps[]        @relation("Temps")
+  notesPosees  Note[]               @relation("Notes")
+  opportunites Opportunite[]        @relation("Opportunites")
+  objectifs    ObjectifCommercial[] @relation("Objectifs")
 
   /// Les deux bouts du circuit de cotation : ce compte en demande, ou il en
   /// traite. Deux relations distinctes parce qu'un même compte peut faire les
@@ -182,6 +183,7 @@ model Utilisateur {
   ventes          Vente[]       @relation("Vendeur")
   projets         Projet[]      @relation("ChefDeProjet")
   imports         ImportJob[]   @relation("Imports")
+  grandsComptes   GrandCompte[] @relation("GrandsComptes")
 
   @@index([responsableId])
 }
@@ -195,7 +197,7 @@ model Utilisateur {
 ///
 /// Les prix sont unitaires et hors taxes, en XAF, comme le reste de l'outil.
 model Vente {
-  id        String @id @default(uuid())
+  id String @id @default(uuid())
 
   /// La fiche client peut disparaître (suppression d'un fichier importé)
   /// sans que la vente ne s'efface : le nom en garde la trace lisible.
@@ -213,7 +215,7 @@ model Vente {
   /// d'EasyTech n'est pas encore modélisé, et l'imposer maintenant figerait
   /// des choix qui n'ont pas été arbitrés.
   produit  String
-  quantite Int @default(1)
+  quantite Int    @default(1)
 
   /// Matériel ou service. C'est cette nature, et elle seule, qui fixe le taux
   /// de commission (voir src/lib/commissions.ts) : le libellé du produit reste
@@ -345,19 +347,19 @@ enum NewsletterFormat {
 }
 
 model Newsletter {
-  id              String   @id @default(uuid())
+  id              String            @id @default(uuid())
   titre           String
   sujet           String
-  format          NewsletterFormat @default(TEXTE)
+  format          NewsletterFormat  @default(TEXTE)
   contenu         String
   secteursCibles  String[]
-  statut          NewsletterStatut @default(BROUILLON)
+  statut          NewsletterStatut  @default(BROUILLON)
   nbDestinataires Int?
   nbEnvoyes       Int?
   nbEchecs        Int?
   envoyeeLe       DateTime?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
   envois          NewsletterEnvoi[]
 }
 
@@ -367,15 +369,15 @@ enum EnvoiStatut {
 }
 
 model NewsletterEnvoi {
-  id            String   @id @default(uuid())
-  newsletter    Newsletter @relation(fields: [newsletterId], references: [id], onDelete: Cascade)
-  newsletterId  String
-  clientId      String
-  clientNom     String
-  email         String
-  statut        EnvoiStatut
-  erreur        String?
-  createdAt     DateTime @default(now())
+  id           String      @id @default(uuid())
+  newsletter   Newsletter  @relation(fields: [newsletterId], references: [id], onDelete: Cascade)
+  newsletterId String
+  clientId     String
+  clientNom    String
+  email        String
+  statut       EnvoiStatut
+  erreur       String?
+  createdAt    DateTime    @default(now())
 
   @@index([newsletterId])
 }
@@ -412,8 +414,8 @@ model Projet {
   vente   Vente?  @relation(fields: [venteId], references: [id], onDelete: SetNull)
   venteId String?
 
-  chefDeProjet   Utilisateur? @relation("ChefDeProjet", fields: [chefDeProjetId], references: [id], onDelete: SetNull)
-  chefDeProjetId String?
+  chefDeProjet    Utilisateur? @relation("ChefDeProjet", fields: [chefDeProjetId], references: [id], onDelete: SetNull)
+  chefDeProjetId  String?
   chefDeProjetNom String
 
   statut StatutProjet @default(EN_PREPARATION)
@@ -592,15 +594,15 @@ model ObjectifCommercial {
   /// souvient du contexte de l'engagement.
   description String?
 
-  periode   PeriodeObjectif
+  periode PeriodeObjectif
   /// Début de la fenêtre, à minuit heure locale. La fin se déduit de la
   /// période : la stocker ouvrirait la porte à une incohérence entre les deux.
-  debut DateTime @db.Date
+  debut   DateTime        @db.Date
 
   /// Chiffre d'affaires visé, en XAF. Null quand l'objectif ne porte que sur
   /// l'activité (nombre de rendez-vous, par exemple).
-  cibleCaXAF Decimal? @db.Decimal(18, 2)
-  cibleVentes Int?
+  cibleCaXAF      Decimal? @db.Decimal(18, 2)
+  cibleVentes     Int?
   cibleRendezVous Int?
 
   /// Vrai quand l'objectif vient de l'encadrement. L'intéressé ne peut alors
@@ -609,7 +611,7 @@ model ObjectifCommercial {
   fixeParEncadrement Boolean @default(false)
   /// Trace de l'auteur, sans clé étrangère : un compte fermé ne doit pas
   /// effacer l'origine d'un engagement.
-  definiParNom String
+  definiParNom       String
 
   note String?
 
@@ -701,7 +703,7 @@ model Partenaire {
   paliers      String[]
   niveauActuel String
   /// Date d'obtention du palier courant, quand elle est connue.
-  depuis DateTime?
+  depuis       DateTime?
 
   /// Mots-clés des produits vendus sous ce partenariat.
   ///
@@ -832,7 +834,6 @@ model CampagneDestinataire {
   @@index([campagneId])
 }
 
-
 // ==========================================================================
 // Ressources humaines
 // ==========================================================================
@@ -896,13 +897,13 @@ model Employe {
   /// l'une dit qui voit le portefeuille de qui, l'autre qui valide le congé de
   /// qui. Les confondre se paie le jour où un commercial change de responsable
   /// commercial sans changer de manager.
-  manager   Employe?  @relation("Hierarchie", fields: [managerId], references: [id], onDelete: SetNull)
-  managerId String?
+  manager     Employe?  @relation("Hierarchie", fields: [managerId], references: [id], onDelete: SetNull)
+  managerId   String?
   subordonnes Employe[] @relation("Hierarchie")
 
-  dateEmbauche DateTime  @db.Date
+  dateEmbauche DateTime      @db.Date
   statut       StatutEmploye @default(ACTIF)
-  dateSortie   DateTime? @db.Date
+  dateSortie   DateTime?     @db.Date
   motifSortie  String?
 
   /// Compte de connexion, s'il en a un. Un à un : deux dossiers ne peuvent pas
@@ -910,8 +911,8 @@ model Employe {
   utilisateur   Utilisateur? @relation(fields: [utilisateurId], references: [id], onDelete: SetNull)
   utilisateurId String?      @unique
 
-  contrats  Contrat[]
-  absences  DemandeAbsence[]  @relation("Demandeur")
+  contrats    Contrat[]
+  absences    DemandeAbsence[]  @relation("Demandeur")
   ajustements AjustementConge[]
 
   estDemo Boolean @default(false)
@@ -946,16 +947,16 @@ model Contrat {
   employe   Employe @relation(fields: [employeId], references: [id], onDelete: Cascade)
   employeId String
 
-  type      TypeContrat
-  intitule  String?
-  debut     DateTime  @db.Date
+  type     TypeContrat
+  intitule String?
+  debut    DateTime    @db.Date
 
   /// Nul pour un CDI. Rempli, il déclenche l'alerte d'échéance : un CDD qui
   /// se poursuit sans renouvellement écrit se requalifie.
-  fin       DateTime? @db.Date
+  fin DateTime? @db.Date
 
   /// Fin de la période d'essai, quand il y en a une.
-  finEssai  DateTime? @db.Date
+  finEssai DateTime? @db.Date
 
   /// Salaire brut mensuel.
   ///
@@ -1029,8 +1030,8 @@ model DemandeAbsence {
   employeId String
 
   type  TypeAbsence
-  debut DateTime @db.Date
-  fin   DateTime @db.Date
+  debut DateTime    @db.Date
+  fin   DateTime    @db.Date
 
   /// Jours ouvrés décomptés, calculés à la soumission et figés ensuite.
   ///
@@ -1083,7 +1084,7 @@ model AjustementConge {
   /// Positif pour un report ou un octroi, négatif pour une reprise.
   jours Decimal @db.Decimal(5, 1)
 
-  motif      String
+  motif       String
   saisiParNom String
 
   estDemo Boolean @default(false)
@@ -1093,7 +1094,6 @@ model AjustementConge {
   @@index([employeId, annee])
   @@index([estDemo])
 }
-
 
 // ==========================================================================
 // Pipeline commercial
@@ -1164,8 +1164,8 @@ model Opportunite {
   clientNom String
 
   /// Le commercial qui la suit. Chacun ne voit que les siennes.
-  commercial   Utilisateur? @relation("Opportunites", fields: [commercialId], references: [id], onDelete: SetNull)
-  commercialId String?
+  commercial    Utilisateur? @relation("Opportunites", fields: [commercialId], references: [id], onDelete: SetNull)
+  commercialId  String?
   commercialNom String
 
   etape    EtapePipeline       @default(NOUVELLE)
@@ -1191,8 +1191,8 @@ model Opportunite {
   etapeDepuisLe DateTime @default(now())
 
   /// Renseignés à la clôture.
-  clotureeLe  DateTime?
-  motifPerte  String?
+  clotureeLe DateTime?
+  motifPerte String?
 
   /// Référence du document Zoho né de cette affaire, quand elle est gagnée.
   /// Simple rappel textuel : une commande comporte plusieurs lignes, et une
@@ -1468,4 +1468,75 @@ model Notification {
 
   @@index([destinataireId, lueLe])
   @@index([destinataireId, createdAt])
+}
+
+/// Comment se decide l'avenir d'un grand compte. L'historique n'est pas un
+/// confort : un arbitrage se defend, et le responsable doit pouvoir dire
+/// pourquoi un compte a change de main.
+enum TypeMouvementGrandCompte {
+  ATTRIBUTION
+  PROLONGATION
+  TRANSFERT
+  LIBERATION
+}
+
+/// Un grand compte confie a un commercial, sous condition de resultat.
+///
+/// Regle arretee par la direction commerciale, applicable au 1er janvier
+/// 2027 : chaque commercial recoit dix comptes a fort potentiel. Sans vente
+/// dans les trois mois, le compte passe en arbitrage et le responsable
+/// tranche, soit en prolongeant de quatre semaines au plus, une seule fois,
+/// soit en le transferant a un collegue.
+///
+/// L'etat n'est PAS stocke, il se deduit de l'echeance et de la derniere
+/// vente. Un statut en base aurait exige une tache planifiee pour le faire
+/// basculer a minuit, et aurait menti entre deux passages de cette tache :
+/// un compte echu serait reste « actif » a l'ecran. Le calcul vit dans
+/// backend/src/lib/grandsComptes.ts, et porte sur quelques centaines de
+/// lignes au plus, seize commerciaux fois dix comptes.
+model GrandCompte {
+  id       String @id @default(uuid())
+  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// Un compte n'a qu'un titulaire a la fois : c'est tout l'objet du dispositif.
+  clientId String @unique
+
+  titulaire    Utilisateur? @relation("GrandsComptes", fields: [titulaireId], references: [id], onDelete: SetNull)
+  titulaireId  String?
+  /// Recopie, comme ailleurs dans le schema : l'historique doit survivre a la
+  /// suppression d'un compte utilisateur.
+  titulaireNom String?
+
+  /// Point de depart du cycle courant : attribution, transfert ou reprise.
+  debutCycle      DateTime
+  /// Posee par une prolongation, et une seule. Non nulle, elle interdit
+  /// d'en accorder une deuxieme : « quatre semaines au maximum ».
+  prolongeJusquau DateTime?
+  /// Sorti du dispositif par le responsable, sans etre donne a personne.
+  libereLe        DateTime?
+
+  attribueParNom String?
+  mouvements     MouvementGrandCompte[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([titulaireId])
+}
+
+model MouvementGrandCompte {
+  id            String      @id @default(uuid())
+  grandCompte   GrandCompte @relation(fields: [grandCompteId], references: [id], onDelete: Cascade)
+  grandCompteId String
+
+  type      TypeMouvementGrandCompte
+  auteurNom String?
+  deNom     String?
+  versNom   String?
+  /// Exige pour un transfert : une reprise sans raison ecrite est une
+  /// decision qu'on ne peut plus expliquer trois mois plus tard.
+  motif     String?
+
+  createdAt DateTime @default(now())
+
+  @@index([grandCompteId])
 }

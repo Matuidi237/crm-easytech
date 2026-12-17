@@ -11655,3 +11655,429 @@ button.encart:hover .encart-invite {
   font-size: 13px;
   opacity: 0.9;
 }
+
+
+/* --------------------------------------------------------- Grands comptes
+   Dispositif d'attribution sous condition de resultat. Trois couleurs et pas
+   une de plus : le vert dit que le cycle court, l'ambre que l'echeance
+   approche, le rouge qu'elle est passee. Toute autre nuance ferait hesiter
+   la ou il faut decider. Noms verifies absents de la feuille avant ajout. */
+
+.gc-segmente-page {
+  margin-bottom: 16px;
+}
+
+.gc-segmente {
+  margin: 14px 0;
+}
+
+/* Les trois etats, en fond pale et texte soutenu : lisible sur fond blanc
+   comme sur une ligne de tableau survolee. */
+.gc-sain {
+  color: var(--success);
+}
+
+.gc-alerte {
+  color: var(--warn);
+}
+
+.gc-echu {
+  color: var(--danger);
+}
+
+.gc-libere {
+  color: var(--ink-3);
+}
+
+.gc-pastille {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.gc-pastille.gc-sain {
+  background: var(--success-bg);
+}
+
+.gc-pastille.gc-alerte {
+  background: var(--warn-bg);
+}
+
+.gc-pastille.gc-echu {
+  background: var(--danger-bg);
+}
+
+.gc-pastille.gc-libere {
+  background: var(--bg-2, #f6f4f2);
+}
+
+.gc-delai {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.gc-delai strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.gc-jauge {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+  margin: 8px 0;
+}
+
+.gc-jauge-remplie {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: currentColor;
+  transition: width 0.3s ease;
+}
+
+/* ------------------------------------------------- Vue du commercial */
+
+.gc-entete {
+  margin-bottom: 16px;
+}
+
+.gc-compteur {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.gc-compteur strong {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.gc-compteur span {
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.gc-bandeau {
+  margin-bottom: 0;
+}
+
+.gc-liste {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+}
+
+.gc-carte {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Un filet rouge au bord, plutot qu'un fond colore : la carte reste lisible
+   et l'oeil trouve les comptes echus sans que la liste devienne criarde. */
+.gc-carte-echue {
+  border-left: 3px solid var(--danger);
+}
+
+.gc-carte-tete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.gc-nom {
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+}
+
+.gc-nom:hover {
+  color: var(--brand);
+}
+
+.gc-meta {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+
+.gc-carte-pied {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gc-reperes {
+  display: flex;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--ink-3);
+  flex-wrap: wrap;
+}
+
+.gc-sansVente {
+  color: var(--warn);
+}
+
+.gc-note {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.gc-lien {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--brand);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ------------------------------------------------ Vue du responsable */
+
+.gc-equipe {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.gc-membre {
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.gc-membre:hover {
+  border-color: var(--brand);
+  box-shadow: 0 1px 6px rgba(31, 134, 200, 0.12);
+}
+
+.gc-membre-tete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.gc-membre-nom {
+  font-weight: 560;
+  font-size: 13.5px;
+}
+
+.gc-membre-pays {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.gc-membre-chiffres {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.gc-membre-chiffres strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+/* Un effectif incomplet se signale : c'est une action a mener, pas un defaut. */
+.gc-incomplet {
+  color: var(--warn);
+}
+
+.gc-table td {
+  vertical-align: top;
+}
+
+.gc-ligne-echue td:first-child {
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.gc-col-cycle {
+  min-width: 170px;
+}
+
+.gc-col-cycle > * {
+  display: block;
+}
+
+.gc-deja {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+
+.gc-gestes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* ------------------------------------------------------- Les dialogues */
+
+.gc-sous {
+  font-size: 13px;
+  color: var(--ink-2);
+  margin-top: 2px;
+}
+
+.gc-rappel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 14px;
+}
+
+.gc-rappel-cle {
+  display: block;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  margin-bottom: 2px;
+}
+
+.gc-explication {
+  font-size: 13.5px;
+  color: var(--ink-2);
+  margin: 0 0 16px;
+  line-height: 1.6;
+}
+
+.gc-candidats {
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.gc-candidat {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.gc-candidat:last-child {
+  border-bottom: 0;
+}
+
+.gc-candidat:hover,
+.gc-candidat.on {
+  background: var(--brand-100);
+}
+
+.gc-candidat-nom {
+  font-weight: 550;
+  font-size: 13.5px;
+}
+
+.gc-candidat-meta {
+  grid-column: 2;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.gc-historique {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.gc-historique h3 {
+  font-size: 13px;
+  color: var(--ink-2);
+  margin: 0 0 8px;
+}
+
+.gc-historique ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gc-historique li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12.5px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.gc-historique li:last-child {
+  border-bottom: 0;
+}
+
+.gc-histo-date {
+  color: var(--ink-3);
+  min-width: 86px;
+}
+
+.gc-histo-type {
+  font-weight: 550;
+}
+
+.gc-histo-qui {
+  color: var(--ink-2);
+}
+
+.gc-histo-motif {
+  flex-basis: 100%;
+  color: var(--ink-3);
+  font-style: italic;
+}
+
+@media (max-width: 720px) {
+  .gc-liste {
+    grid-template-columns: 1fr;
+  }
+
+  .gc-gestes {
+    justify-content: flex-start;
+  }
+}
+
+/* La repartition vient APRES la liste a arbitrer : c'est un outil
+   d'attribution, pas de decision urgente. Un filet l'en separe. */
+.gc-repartition {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.gc-repartition h3 {
+  font-size: 15px;
+  margin: 0 0 4px;
+}
+
+.gc-repartition .gc-explication {
+  margin-bottom: 12px;
+}
