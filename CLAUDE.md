@@ -176,6 +176,35 @@ la décision du responsable. Le transfert exige un motif écrit, l'historique
 (`MouvementGrandCompte`) étant ce qui rend un arbitrage défendable trois mois
 plus tard.
 
+**Une fiche sans personne à joindre n'est pas un prospect.** Le nom du
+contact, son adresse électronique et son numéro deviennent obligatoires à la
+création manuelle le **1er janvier 2027**, date alignée sur le dispositif des
+grands comptes. La règle vit dans `backend/src/lib/contactRequis.ts`, et
+l'interface en garde une copie dans `api.ts` faute de pouvoir importer le
+serveur : les deux dates bougent ensemble, sans quoi l'écran exige ce que la
+route accepte encore, ou l'inverse.
+
+La cause tenait à la mise en page, pas à la bonne volonté : le nom du contact
+vivait sous « plus de détails », à côté du site web et des notes, tandis que
+le courriel et le numéro étaient en vue. Replié, il n'était presque jamais
+rempli, et la base s'est garnie d'entreprises que personne ne savait appeler.
+Les trois valeurs tiennent désormais dans un bloc nommé, en vue. Ne pas les
+disperser de nouveau.
+
+Trois points à ne pas défaire. L'exigence n'est pas rétroactive : une fiche
+ancienne et incomplète se corrige sans devoir être complétée d'abord, sinon
+corriger un numéro obligerait à retrouver un contact qu'on n'a pas sous la
+main, et la correction n'aurait pas lieu. Mais ce qu'une fiche porte ne se
+vide pas, sans quoi l'exigence se contourne en deux enregistrements. Et la
+règle tient dans la route, l'écran ne protégeant rien.
+
+L'import en est délibérément exempt : il écrit par `prisma.client.create`
+sans passer par `POST /api/clients`. Exiger les trois valeurs sur un fichier
+rejetterait des lots entiers pour des lignes que le commercial ne peut pas
+compléter au moment où il les verse. La contrepartie est connue : la règle se
+contourne par le volume, comme la règle territoriale avant qu'on ne la
+déplace après le mapping.
+
 **Une décharge atteste un dépôt d'offre, et rien ne l'exige.** Le commercial
 joint l'accusé de réception signé par le prospect à qui il a remis une offre
 de services. PDF ou image, deux mégaoctets au plus : une décharge est une

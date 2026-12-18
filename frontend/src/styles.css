@@ -12280,3 +12280,48 @@ button.decharge-nom:hover {
   color: var(--brand);
   text-decoration-color: currentColor;
 }
+
+/* ------------------------------------------------- Contact dans l'entreprise
+   Les trois valeurs qui rendent un prospect joignable tiennent ensemble, dans
+   un bloc nomme. Le nom de la personne vivait auparavant sous « plus de
+   details » : replie, il n'etait presque jamais rempli. */
+.bloc-contact {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 14px 2px;
+  margin: 0 0 16px;
+  background: var(--surface-2);
+}
+
+.bloc-contact legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink-2);
+}
+
+.bloc-contact-aide {
+  margin: 0 0 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+
+.requis-marque {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  border-radius: 999px;
+  padding: 2px 7px;
+}
+
+.requis-etoile {
+  color: var(--danger);
+  font-weight: 700;
+}

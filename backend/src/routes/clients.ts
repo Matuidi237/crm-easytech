@@ -5,6 +5,10 @@ import { Prisma, type RoleUtilisateur } from "@prisma/client";
 import { requirePermission } from "../lib/auth.js";
 import { masquerCoordonnees, perimetreClients, peut } from "../lib/permissions.js";
 import {
+  manquesALaCreation,
+  manquesALaModification,
+} from "../lib/contactRequis.js";
+import {
   EXTENSIONS_DECHARGE,
   TAILLE_MAX_DECHARGE,
   dateDeDepot,
@@ -317,6 +321,20 @@ clientsRouter.post("/", requirePermission("clients.creer"), async (req, res) => 
     donnees[champ] = typeof valeur === "string" && valeur.trim() ? valeur.trim() : null;
   }
 
+  /* Une fiche sans personne à joindre n'est pas un prospect. L'exigence ne
+     vaut qu'à partir de son entrée en vigueur, et elle tient ici : l'écran
+     marque les champs, mais un appel direct l'ignorerait. */
+  const manques = manquesALaCreation(donnees);
+  if (manques.length) {
+    return res.status(400).json({
+      error: "CONTACT_REQUIS",
+      champs: manques,
+      message:
+        "Le contact dans l'entreprise est obligatoire : son nom, son adresse " +
+        "électronique et son numéro.",
+    });
+  }
+
   /* Un commercial vend dans son pays : la fiche qu'il crée y est rattachée,
      quoi qu'il ait envoyé. Le champ est verrouillé à l'écran, mais l'écran ne
      protège rien ; c'est ici que la règle tient.
@@ -388,6 +406,24 @@ clientsRouter.put("/:id", requirePermission("clients.modifier"), async (req, res
     if (champ === "nom") continue;
     const valeur = corps[champ];
     donnees[champ] = typeof valeur === "string" && valeur.trim() ? valeur.trim() : null;
+  }
+
+  /* Une fiche ancienne et incomplète se corrige sans devoir être complétée
+     d'abord. Mais ce qu'elle porte ne se retire pas : sans cela, l'exigence
+     de la création se contourne en enregistrant deux fois. */
+  const avant = await prisma.client.findUnique({
+    where: { id: req.params.id },
+    select: { nomContactInterne: true, emailContact: true, telephone: true },
+  });
+  const retires = manquesALaModification(avant ?? {}, donnees);
+  if (retires.length) {
+    return res.status(400).json({
+      error: "CONTACT_REQUIS",
+      champs: retires,
+      message:
+        "Le contact déjà enregistré ne peut pas être retiré de la fiche : " +
+        "corrigez la valeur plutôt que de l'effacer.",
+    });
   }
 
   const existant = await chercherDoublon(nom, donnees.emailContact, req.utilisateur!, req.params.id);

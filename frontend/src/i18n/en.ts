@@ -1114,9 +1114,24 @@ export const en: Record<keyof typeof fr, string> = {
   /* ------------------------------------------------ Creating a client record */
   "clients.nouveau": "Add a client",
   "clients.nouveauTitre": "New client",
+  "clients.nouveauSousTitreApres":
+    "The company name and the contact you have there are mandatory, the rest is filled in as the relationship develops",
   "clients.nouveauSousTitre": "Only the name is required, the rest fills in as you go",
   "clients.nouveauNomPlaceholder": "Registered company name",
-  "clients.nouveauContact": "Person to contact",
+  "clients.nouveauContact": "Name of the person to contact",
+  "clients.contactTitre": "Contact within the company",
+  "clients.contactRequisCourt": "Required",
+  "clients.contactEmail": "Contact email address",
+  "clients.contactTelephone": "Contact phone number",
+  "clients.contactNomPlaceholder": "First and last name of your contact",
+  "clients.contactAide":
+    "The person you met on site, not the front desk: they are who a colleague will call if the account passes to them.",
+  "clients.contactAideAvant":
+    "The person you met on site, not the front desk. These three fields become mandatory on 1 January 2027.",
+  "clients.contactManquant": "The contact within the company is incomplete: {champs}.",
+  "clients.contactNom.nomContactInterne": "the name",
+  "clients.contactNom.emailContact": "the email address",
+  "clients.contactNom.telephone": "the phone number",
   "clients.nouveauEmail": "Email address",
   "clients.nouveauTelephone": "Phone",
   "clients.nouveauSite": "Website",
@@ -1447,6 +1462,7 @@ export const en: Record<keyof typeof fr, string> = {
   "clients.modifierSousTitre": "Correct what changed, the rest stays as it is",
   "clients.modifierClient": "Edit the record",
   "clients.ficheModifiee": "The record for {nom} has been updated.",
+  "clients.nomAideApres": "Mandatory, along with the contact within the company below",
   "clients.nomAide": "The only required field: everything else fills in as you go",
   "clients.paysImpose": "Your territory. A salesperson sells in their own country.",
   "clients.paysPlaceholder": "Cameroon",

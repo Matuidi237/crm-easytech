@@ -2656,6 +2656,19 @@ export type Decharge = {
 };
 
 /** Deux mégaoctets, et le navigateur le sait avant d'envoyer quoi que ce soit. */
+/**
+ * Entrée en vigueur du contact obligatoire.
+ *
+ * Copie de `ENTREE_EN_VIGUEUR_CONTACT` dans `backend/src/lib/contactRequis.ts`,
+ * que l'interface ne peut pas importer. Les deux doivent bouger ensemble :
+ * l'écran qui exigerait avant la route ferait saisir pour rien, et l'inverse
+ * laisserait la route refuser un formulaire qui ne marque aucun champ.
+ */
+export const ENTREE_EN_VIGUEUR_CONTACT = new Date("2027-01-01T00:00:00.000Z");
+
+/** Les trois valeurs qui rendent un prospect joignable. */
+export const CHAMPS_CONTACT = ["nomContactInterne", "emailContact", "telephone"] as const;
+
 export const TAILLE_MAX_DECHARGE = 2 * 1024 * 1024;
 export const EXTENSIONS_DECHARGE = ".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif";
 export const TYPES_DECHARGE_ACCEPTES = [

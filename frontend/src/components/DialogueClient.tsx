@@ -1,6 +1,15 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Client, ErreurDoublon, Facets, createClient, deposerDecharge, updateClient } from "../api";
+import {
+  CHAMPS_CONTACT,
+  Client,
+  ENTREE_EN_VIGUEUR_CONTACT,
+  ErreurDoublon,
+  Facets,
+  createClient,
+  deposerDecharge,
+  updateClient,
+} from "../api";
 import ChampDecharge, { type DechargeEnAttente } from "./ChampDecharge";
 import { useLangue } from "../i18n";
 import { useAuth } from "../AuthContext";
@@ -81,7 +90,7 @@ export default function DialogueClient({
      cacherait à qui vient précisément les corriger. */
   const [details, setDetails] = useState(
     modification &&
-      !!(client?.siteWeb || client?.adressePhysique || client?.notes || client?.nomContactInterne)
+      !!(client?.siteWeb || client?.adressePhysique || client?.notes)
   );
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -100,10 +109,30 @@ export default function DialogueClient({
 
   const champ = (cle: keyof typeof VIDE, valeur: string) => setForm((f) => ({ ...f, [cle]: valeur }));
 
+  /* Le contact dans l'entreprise devient obligatoire a cette date. L'ecran
+     l'annonce avant, pour que l'habitude soit prise quand la regle mordra ;
+     c'est la route qui la fait respecter, l'ecran ne protege rien. */
+  const exigible = new Date() >= ENTREE_EN_VIGUEUR_CONTACT;
+  const manqueContact =
+    exigible && !modification ? CHAMPS_CONTACT.filter((c) => !form[c].trim()) : [];
+
   async function envoyer(e: FormEvent) {
     e.preventDefault();
     setErreur(null);
     setDoublon(null);
+
+    /* Designer les champs manquants un par un : « renseignez le contact »
+       laisse chercher lequel des trois. La route refuse de toute facon, mais
+       un aller-retour pour l'apprendre serait de trop. */
+    if (manqueContact.length) {
+      setErreur(
+        t("clients.contactManquant", {
+          champs: manqueContact.map((c) => t(`clients.contactNom.${c}` as never)).join(", "),
+        })
+      );
+      return;
+    }
+
     setEnvoi(true);
     try {
       const enregistre = modification ? await updateClient(client!.id, form) : await createClient(form);
@@ -146,7 +175,11 @@ export default function DialogueClient({
           <div>
             <h3>{modification ? t("clients.modifierTitre") : t("clients.nouveauTitre")}</h3>
             <p className="modal-sub">
-              {modification ? t("clients.modifierSousTitre") : t("clients.nouveauSousTitre")}
+              {modification
+                ? t("clients.modifierSousTitre")
+                : exigible
+                  ? t("clients.nouveauSousTitreApres")
+                  : t("clients.nouveauSousTitre")}
             </p>
           </div>
           <button type="button" className="icon-btn" onClick={onFermer} aria-label={t("commun.annuler")}>
@@ -195,7 +228,9 @@ export default function DialogueClient({
               autoFocus
               required
             />
-            <div className="field-hint">{t("clients.nomAide")}</div>
+            <div className="field-hint">
+              {exigible ? t("clients.nomAideApres") : t("clients.nomAide")}
+            </div>
           </div>
 
           <div className="form-grid form-grid-trois">
@@ -241,27 +276,62 @@ export default function DialogueClient({
             </div>
           </div>
 
-          <div className="form-grid">
+          {/* Le contact dans l'entreprise, groupe et nomme.
+              Le nom de la personne vivait sous « plus de details », a cote du
+              site web et des notes : replie, il n'etait presque jamais rempli,
+              et la base s'est garnie d'entreprises que personne ne savait
+              appeler. Les trois valeurs tiennent desormais ensemble, sous un
+              intitule qui dit de qui il s'agit. */}
+          <fieldset className="bloc-contact">
+            <legend>
+              {t("clients.contactTitre")}
+              {exigible && <span className="requis-marque">{t("clients.contactRequisCourt")}</span>}
+            </legend>
+            <p className="bloc-contact-aide">
+              {exigible ? t("clients.contactAide") : t("clients.contactAideAvant")}
+            </p>
+
             <div className="field">
-              <label htmlFor="nc-email">{t("clients.nouveauEmail")}</label>
+              <label htmlFor="nc-contact">
+                {t("clients.nouveauContact")}
+                {exigible && <span className="requis-etoile"> *</span>}
+              </label>
               <input
-                id="nc-email"
-                type="email"
-                value={form.emailContact}
-                onChange={(e) => champ("emailContact", e.target.value)}
-                placeholder="contact@entreprise.cm"
+                id="nc-contact"
+                value={form.nomContactInterne}
+                onChange={(e) => champ("nomContactInterne", e.target.value)}
+                placeholder={t("clients.contactNomPlaceholder")}
               />
             </div>
-            <div className="field">
-              <label htmlFor="nc-tel">{t("clients.nouveauTelephone")}</label>
-              <input
-                id="nc-tel"
-                value={form.telephone}
-                onChange={(e) => champ("telephone", e.target.value)}
-                placeholder="+237 6 00 00 00 00"
-              />
+
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="nc-email">
+                  {t("clients.contactEmail")}
+                  {exigible && <span className="requis-etoile"> *</span>}
+                </label>
+                <input
+                  id="nc-email"
+                  type="email"
+                  value={form.emailContact}
+                  onChange={(e) => champ("emailContact", e.target.value)}
+                  placeholder="j.mbarga@entreprise.cm"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="nc-tel">
+                  {t("clients.contactTelephone")}
+                  {exigible && <span className="requis-etoile"> *</span>}
+                </label>
+                <input
+                  id="nc-tel"
+                  value={form.telephone}
+                  onChange={(e) => champ("telephone", e.target.value)}
+                  placeholder="+237 6 00 00 00 00"
+                />
+              </div>
             </div>
-          </div>
+          </fieldset>
 
           {/* En vue, et avant le repli : la décharge se joint au moment où on
               la tient encore. Placée après le bouton « plus de détails »,
@@ -282,24 +352,14 @@ export default function DialogueClient({
 
           {details && (
             <div className="modal-details">
-              <div className="form-grid">
-                <div className="field">
-                  <label htmlFor="nc-contact">{t("clients.nouveauContact")}</label>
-                  <input
-                    id="nc-contact"
-                    value={form.nomContactInterne}
-                    onChange={(e) => champ("nomContactInterne", e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="nc-site">{t("clients.nouveauSite")}</label>
-                  <input
-                    id="nc-site"
-                    value={form.siteWeb}
-                    onChange={(e) => champ("siteWeb", e.target.value)}
-                    placeholder="https://"
-                  />
-                </div>
+              <div className="field">
+                <label htmlFor="nc-site">{t("clients.nouveauSite")}</label>
+                <input
+                  id="nc-site"
+                  value={form.siteWeb}
+                  onChange={(e) => champ("siteWeb", e.target.value)}
+                  placeholder="https://"
+                />
               </div>
 
               <div className="field">
