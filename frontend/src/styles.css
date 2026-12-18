@@ -12325,3 +12325,54 @@ button.decharge-nom:hover {
   color: var(--danger);
   font-weight: 700;
 }
+
+/* ------------------------------------------- Fiches sans contact joignable
+   Les fiches deja en base ne sont ni bloquees ni modifiees : ces deux
+   marques invitent a les completer, l'une en tete de liste pour le compte
+   global, l'autre sur la ligne pour designer la fiche. */
+.head-contact-manquant {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--warn);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+}
+
+.head-contact-manquant:hover {
+  text-decoration-color: currentColor;
+}
+
+.cc-contact-manquant {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--warn);
+  cursor: pointer;
+}
+
+.cc-contact-manquant:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Texte d'une ligne ecartee a l'import : l'avertissement se lit, il ne se
+   confond pas avec la glose grise des lignes qui passent. */
+.avertissement {
+  color: var(--warn);
+  font-weight: 550;
+}

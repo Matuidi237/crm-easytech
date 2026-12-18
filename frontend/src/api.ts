@@ -388,6 +388,8 @@ export type ClientFilters = {
   recherche?: string;
   /** « avec » ou « sans » : les fiches dont une offre a été déposée, ou non. */
   decharge?: "avec" | "sans" | "";
+  /** « incomplet » : les fiches à qui il manque de quoi joindre l'entreprise. */
+  contact?: "incomplet" | "complet" | "";
   page?: number;
   pageSize?: number;
   tri?: string;
@@ -423,6 +425,7 @@ export async function fetchClients(filters: ClientFilters) {
     pageSize: number;
     /** Combien de fiches du périmètre portent une décharge, hors filtre. */
     couverture: { total: number; avecDecharge: number };
+    contacts: { total: number; complets: number };
   }>;
 }
 
@@ -508,7 +511,7 @@ export type Apport = {
 export type LigneAnalysee = {
   ligne: number | null;
   nom: string;
-  verdict: "NOUVEAU" | "ENRICHISSEMENT" | "IDENTIQUE" | "DOUBLON_FICHIER";
+  verdict: "NOUVEAU" | "ENRICHISSEMENT" | "IDENTIQUE" | "DOUBLON_FICHIER" | "INCOMPLET";
   existant: { id: string; nom: string; proprietaire: string | null; visible: boolean } | null;
   motif: "EMAIL" | "NOM" | "TELEPHONE" | "SITE" | "DOMAINE" | null;
   apports: Apport[];
@@ -517,6 +520,8 @@ export type LigneAnalysee = {
   emailsSupplementaires: string[];
   telephonesSupplementaires: string[];
   extrait?: string;
+  /** Ce qui manque pour joindre l'entreprise, quand le verdict est INCOMPLET. */
+  manquesContact?: ("nomContactInterne" | "emailContact" | "telephone")[];
 };
 
 export type AnalyseImport = {
@@ -532,6 +537,7 @@ export type AnalyseImport = {
     enrichissements: number;
     identiques: number;
     doublonsFichier: number;
+    incomplets: number;
     emailsGeneriques: number;
     divergences: number;
     horsPortefeuille: number;

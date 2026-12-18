@@ -36,6 +36,7 @@ const VERDICTS: { cle: LigneAnalysee["verdict"]; couleur: string }[] = [
   { cle: "ENRICHISSEMENT", couleur: "pill-info" },
   { cle: "IDENTIQUE", couleur: "pill-muted" },
   { cle: "DOUBLON_FICHIER", couleur: "pill-warn" },
+  { cle: "INCOMPLET", couleur: "pill-danger" },
 ];
 
 export default function ImportPage() {
@@ -293,7 +294,30 @@ export default function ImportPage() {
                 <span className="tuile-libelle">{t("import.vDOUBLON_FICHIER")}</span>
                 <strong className="tuile-valeur">{nombre(analyse.resume.doublonsFichier)}</strong>
               </div>
+              {analyse.resume.incomplets > 0 && (
+                <div className="tuile">
+                  <span className="tuile-libelle">{t("import.vINCOMPLET")}</span>
+                  <strong className="tuile-valeur">{nombre(analyse.resume.incomplets)}</strong>
+                </div>
+              )}
             </div>
+
+            {/* Ces lignes ne seront pas versees. Le dire avant l'ecriture
+                laisse au commercial le moyen de completer son fichier et de
+                le reverser, plutot que de constater l'absence apres coup. */}
+            {analyse.resume.incomplets > 0 && (
+              <div className="alert alert-warn">
+                <IconAlert />
+                <div>
+                  <strong>
+                    {analyse.resume.incomplets > 1
+                      ? t("import.incompletsTitre", { n: nombre(analyse.resume.incomplets) })
+                      : t("import.incompletsTitreUne")}
+                  </strong>
+                  <p className="alert-detail">{t("import.incompletsTexte")}</p>
+                </div>
+              </div>
+            )}
 
             {analyse.resume.emailsGeneriques > 0 && (
               <div className="alert alert-warn">
@@ -447,6 +471,17 @@ export default function ImportPage() {
                                   n: Object.keys(l.champs).filter((c) => c !== "nom").length,
                                 })
                               : t("import.nomSeul")}
+                          </span>
+                        ) : l.verdict === "INCOMPLET" ? (
+                          /* Dire ce qui manque, et non « rien de neuf » : cette
+                             ligne apporte peut-etre beaucoup, elle est ecartee
+                             faute de pouvoir joindre l'entreprise. */
+                          <span className="petit avertissement">
+                            {t("import.manqueContact", {
+                              champs: (l.manquesContact ?? [])
+                                .map((c) => t(`clients.contactNom.${c}` as never))
+                                .join(", "),
+                            })}
                           </span>
                         ) : (
                           <span className="muted petit">{t("import.rienDeNeuf")}</span>

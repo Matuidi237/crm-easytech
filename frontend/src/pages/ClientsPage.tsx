@@ -71,6 +71,15 @@ function contactsDe(client: Client) {
     .filter(Boolean);
 }
 
+/** Une fiche qu'on ne sait pas joindre : il manque l'une des trois valeurs. */
+function contactIncomplet(client: Client) {
+  return (
+    !client.nomContactInterne?.trim() ||
+    !client.emailContact?.trim() ||
+    !client.telephone?.trim()
+  );
+}
+
 type Tri = { champ: string; ordre: "asc" | "desc" };
 
 export default function ClientsPage() {
@@ -81,6 +90,9 @@ export default function ClientsPage() {
      le perimetre visible et non sur la page : c'est une couverture, pas un
      decompte de lignes affichees. */
   const [couverture, setCouverture] = useState({ total: 0, avecDecharge: 0 });
+  /* Combien de fiches on sait joindre. Les fiches deja en base ne sont pas
+     bloquees, mais la liste doit dire lesquelles restent a completer. */
+  const [contacts, setContacts] = useState({ total: 0, complets: 0 });
   const [page, setPage] = useState(1);
   const [tri, setTri] = useState<Tri>({ champ: "nom", ordre: "asc" });
   const [facets, setFacets] = useState<Facets>({ pays: [], villes: [], secteurs: [], commerciaux: [] });
@@ -125,6 +137,7 @@ export default function ClientsPage() {
         setClients(res.clients);
         setTotal(res.total);
         setCouverture(res.couverture);
+        setContacts(res.contacts);
         setSelection(new Set());
       })
       .catch((e) => setError(e.message))
@@ -340,6 +353,26 @@ export default function ClientsPage() {
                     })}
               </button>
             )}
+            {/* Les fiches qu'on ne sait pas joindre. Elles ne sont ni bloquees
+                ni modifiees : la mention les designe, et le clic les isole,
+                pour que le commercial sache lesquelles reprendre. */}
+            {!loading && contacts.total - contacts.complets > 0 && (
+              <button
+                type="button"
+                className="head-contact-manquant"
+                onClick={() =>
+                  updateFilter("contact", filters.contact === "incomplet" ? "" : "incomplet")
+                }
+                title={t("clients.contactAIncompleterAide")}
+              >
+                <IconAlert size={13} />
+                {contacts.total - contacts.complets === 1
+                  ? t("clients.contactAIncompleterUne")
+                  : t("clients.contactAIncompleter", {
+                      n: nombre(contacts.total - contacts.complets),
+                    })}
+              </button>
+            )}
           </div>
         </div>
         <div className="head-actions">
@@ -434,6 +467,32 @@ export default function ClientsPage() {
             }
             placeholder={t("clients.filtreDecharge")}
             videLibelle={t("clients.dechargeTous")}
+          />
+
+          {/* Les fiches a completer, isolables d'un geste. Meme procede que
+              le filtre precedent : le libelle est la valeur. */}
+          <ListeDeroulante
+            id="filtre-contact"
+            valeur={
+              filters.contact === "incomplet"
+                ? t("clients.contactIncomplet")
+                : filters.contact === "complet"
+                  ? t("clients.contactComplet")
+                  : ""
+            }
+            options={[t("clients.contactIncomplet"), t("clients.contactComplet")]}
+            onChange={(v) =>
+              updateFilter(
+                "contact",
+                v === t("clients.contactIncomplet")
+                  ? "incomplet"
+                  : v === t("clients.contactComplet")
+                    ? "complet"
+                    : ""
+              )
+            }
+            placeholder={t("clients.filtreContact")}
+            videLibelle={t("clients.filtreContact")}
           />
 
           {!perimetreRestreint && facets.commerciaux.length > 0 && (
@@ -631,6 +690,21 @@ export default function ClientsPage() {
                             <div className="cc-name">{c.nom}</div>
                           )}
                           {c.siteWeb && <div className="cc-sub">{c.siteWeb.replace(/^https?:\/\//, "")}</div>}
+                          {/* La fiche reste utilisable : la mention invite,
+                              elle ne barre rien. Elle est sous le nom plutot
+                              que dans la colonne des contacts, qui est vide
+                              justement quand elle doit se voir. */}
+                          {contactIncomplet(c) && (
+                            <button
+                              type="button"
+                              className="cc-contact-manquant"
+                              onClick={() => peut("clients.modifier") && setFicheAModifier(c)}
+                              title={t("clients.contactAjouterAide")}
+                            >
+                              <IconAlert size={11} />
+                              {t("clients.contactAjouter")}
+                            </button>
+                          )}
                         </div>
                       </div>
                     </td>

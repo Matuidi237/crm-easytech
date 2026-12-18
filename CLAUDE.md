@@ -198,12 +198,29 @@ main, et la correction n'aurait pas lieu. Mais ce qu'une fiche porte ne se
 vide pas, sans quoi l'exigence se contourne en deux enregistrements. Et la
 règle tient dans la route, l'écran ne protégeant rien.
 
-L'import en est délibérément exempt : il écrit par `prisma.client.create`
-sans passer par `POST /api/clients`. Exiger les trois valeurs sur un fichier
-rejetterait des lots entiers pour des lignes que le commercial ne peut pas
-compléter au moment où il les verse. La contrepartie est connue : la règle se
-contourne par le volume, comme la règle territoriale avant qu'on ne la
-déplace après le mapping.
+L'import obéit à la même règle, ligne par ligne et non fichier par fichier :
+une ligne qui créerait une fiche sans contact reçoit le verdict `INCOMPLET`
+et n'est pas versée, le reste du fichier l'étant normalement. Rejeter le lot
+entier aurait fait perdre les lignes correctes pour quelques lignes creuses.
+L'écran le dit avant d'écrire, en nommant ce qui manque à chacune, pour que
+le commercial complète son fichier et le reverse.
+
+Seules les créations sont visées. Un enrichissement reste accepté même si le
+fichier n'apporte aucun contact : il ajoute à une fiche qui existe déjà, et
+le refuser perdrait l'apport sans rien gagner.
+
+Un point à ne pas défaire dans `rapprochement.ts` : une ligne `INCOMPLET`
+n'entre pas dans l'index des nouveaux. Si elle y entrait, une seconde ligne
+complète portant la même entreprise serait prise pour le doublon d'une fiche
+qui ne sera jamais créée, et l'entreprise se perdrait tout entière alors
+qu'elle était joignable.
+
+Les fiches déjà en base ne sont ni bloquées ni modifiées : la liste les
+désigne. Un compte en tête de liste dit combien restent à compléter et les
+isole d'un clic, une mention sous chaque nom ouvre la fiche concernée, et le
+filtre « Contact » les retrouve. Le compteur se calcule sur le périmètre
+visible en ignorant ce filtre, sinon il afficherait « tant sur tant » dès
+qu'on le pose.
 
 **Une décharge atteste un dépôt d'offre, et rien ne l'exige.** Le commercial
 joint l'accusé de réception signé par le prospect à qui il a remis une offre

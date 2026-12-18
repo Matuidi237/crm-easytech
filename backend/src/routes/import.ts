@@ -209,6 +209,10 @@ function resumer(r: Rapprochement[]) {
     enrichissements: r.filter((x) => x.verdict === "ENRICHISSEMENT").length,
     identiques: r.filter((x) => x.verdict === "IDENTIQUE").length,
     doublonsFichier: r.filter((x) => x.verdict === "DOUBLON_FICHIER").length,
+    /* Ecartees faute de contact. Le filtre d'ecriture ne retient que les
+       nouveaux et les enrichissements : elles ne sont donc pas versees sans
+       qu'aucune garde supplementaire soit necessaire. */
+    incomplets: r.filter((x) => x.verdict === "INCOMPLET").length,
     emailsGeneriques: r.filter((x) => x.emailGenerique).length,
     divergences: r.filter((x) => x.apports.some((a) => a.nature === "DIVERGENCE")).length,
     horsPortefeuille: r.filter((x) => x.existant && !x.existant.visible).length,

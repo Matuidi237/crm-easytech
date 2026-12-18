@@ -1,4 +1,5 @@
 import { prisma } from "./prisma.js";
+import { manquesALaCreation, type ChampContact } from "./contactRequis.js";
 import type { ClientFieldKey } from "./clientFields.js";
 import type { FicheCandidate } from "./extraction/types.js";
 import {
@@ -20,7 +21,16 @@ import {
  * changer, et surtout pas créer un deuxième CIMENCAM.
  */
 
-export type Verdict = "NOUVEAU" | "ENRICHISSEMENT" | "IDENTIQUE" | "DOUBLON_FICHIER";
+export type Verdict =
+  | "NOUVEAU"
+  | "ENRICHISSEMENT"
+  | "IDENTIQUE"
+  | "DOUBLON_FICHIER"
+  /* Créerait une fiche, mais sans personne à joindre. Elle n'est pas versée :
+     une entreprise que nul ne sait appeler n'est pas un prospect. Le verdict
+     ne vise que les créations ; un enrichissement reste accepté, puisqu'il
+     ajoute à une fiche qui existe déjà. */
+  | "INCOMPLET";
 
 export type Apport = {
   champ: ClientFieldKey | "emailSupplementaire" | "telephoneSupplementaire";
@@ -44,6 +54,8 @@ export type Rapprochement = {
   emailsSupplementaires: string[];
   telephonesSupplementaires: string[];
   extrait?: string;
+  /** Les valeurs de contact qui manquent, quand le verdict est INCOMPLET. */
+  manquesContact?: ChampContact[];
 };
 
 type Repere = {
@@ -214,6 +226,11 @@ function calculerApports(fiche: FicheCandidate, repere: Repere): Apport[] {
  * un fichier qui contient deux fois la même entreprise ne doit pas la créer
  * deux fois, et c'est un cas plus fréquent que le doublon avec la base.
  */
+/** Une valeur de fichier peut arriver en nombre : le telephone, surtout. */
+function texte(v: string | number | undefined): string | null {
+  return v === undefined || v === null ? null : String(v);
+}
+
 export async function rapprocher(
   fiches: FicheCandidate[],
   moi: { id: string; role: string },
@@ -282,6 +299,21 @@ export async function rapprocher(
         if (a.champ === "emailContact") repere.email = a.valeurApportee.toLowerCase();
         if (a.champ === "siteWeb") repere.domaineSite = domaineDuSite(a.valeurApportee);
       }
+      continue;
+    }
+
+    /* La ligne creerait une fiche : elle doit porter de quoi joindre
+       l'entreprise. Elle n'entre pas non plus dans l'index, sans quoi une
+       seconde ligne complete de la meme entreprise serait prise pour le
+       doublon d'une fiche qui ne sera jamais creee, et les deux se
+       perdraient. */
+    const manquesContact = manquesALaCreation({
+      nomContactInterne: texte(fiche.champs.nomContactInterne),
+      emailContact: texte(fiche.champs.emailContact),
+      telephone: texte(fiche.champs.telephone),
+    });
+    if (manquesContact.length) {
+      resultats.push({ ...base, verdict: "INCOMPLET", manquesContact });
       continue;
     }
 

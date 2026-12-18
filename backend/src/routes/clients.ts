@@ -36,7 +36,7 @@ function avecPerimetre(
 }
 
 clientsRouter.get("/", async (req, res) => {
-  const { pays, ville, secteurActivite, commercialEnCharge, caMin, caMax, recherche, decharge, page = "1", pageSize = "25", tri, ordre } =
+  const { pays, ville, secteurActivite, commercialEnCharge, caMin, caMax, recherche, decharge, contact, page = "1", pageSize = "25", tri, ordre } =
     req.query as Record<string, string>;
 
   const filtres: Prisma.ClientWhereInput = {};
@@ -56,6 +56,37 @@ clientsRouter.get("/", async (req, res) => {
      clients approches qui est demande. */
   if (decharge === "avec") filtres.decharges = { some: {} };
   else if (decharge === "sans") filtres.decharges = { none: {} };
+
+  /* Les fiches qu'on ne sait pas joindre. « Incomplet » vise celles a qui il
+     manque l'une des trois valeurs, et non les seules fiches entierement
+     nues : une entreprise dont on a le courriel mais ni le nom de
+     l'interlocuteur ni son numero reste a completer. */
+  /* Passe par AND et non par OR : la recherche plus bas pose son propre OR,
+     et le second ecraserait le premier. Chercher un nom dans les fiches
+     incompletes rendait alors toute la base. */
+  if (contact === "incomplet") {
+    filtres.AND = [
+      {
+        OR: [
+          { nomContactInterne: null },
+          { nomContactInterne: "" },
+          { emailContact: null },
+          { emailContact: "" },
+          { telephone: null },
+          { telephone: "" },
+        ],
+      },
+    ];
+  } else if (contact === "complet") {
+    filtres.AND = [
+      { nomContactInterne: { not: null } },
+      { nomContactInterne: { not: "" } },
+      { emailContact: { not: null } },
+      { emailContact: { not: "" } },
+      { telephone: { not: null } },
+      { telephone: { not: "" } },
+    ];
+  }
 
   if (recherche) {
     filtres.OR = [
@@ -84,7 +115,21 @@ clientsRouter.get("/", async (req, res) => {
      n'apprend rien. */
   const perimetreSansDecharge = avecPerimetre({ ...filtres, decharges: undefined }, req.utilisateur!);
 
-  const [clients, total, totalPerimetre, avecDecharge] = await Promise.all([
+  /* Meme raisonnement pour le contact : la base de comparaison ignore le
+     filtre de contact, sinon « 12 sur 12 » des qu'on le pose. */
+  const perimetreSansContact = avecPerimetre({ ...filtres, AND: undefined }, req.utilisateur!);
+  const CONTACT_COMPLET: Prisma.ClientWhereInput = {
+    AND: [
+      { nomContactInterne: { not: null } },
+      { nomContactInterne: { not: "" } },
+      { emailContact: { not: null } },
+      { emailContact: { not: "" } },
+      { telephone: { not: null } },
+      { telephone: { not: "" } },
+    ],
+  };
+
+  const [clients, total, totalPerimetre, avecDecharge, totalSansContact, avecContact] = await Promise.all([
     prisma.client.findMany({
       where,
       orderBy: orderBy as Prisma.ClientOrderByWithRelationInput,
@@ -95,6 +140,8 @@ clientsRouter.get("/", async (req, res) => {
     prisma.client.count({ where }),
     prisma.client.count({ where: perimetreSansDecharge }),
     prisma.client.count({ where: { AND: [perimetreSansDecharge, { decharges: { some: {} } }] } }),
+    prisma.client.count({ where: perimetreSansContact }),
+    prisma.client.count({ where: { AND: [perimetreSansContact, CONTACT_COMPLET] } }),
   ]);
 
   res.json({
@@ -103,6 +150,9 @@ clientsRouter.get("/", async (req, res) => {
     /* Combien de fiches portent la preuve d'un depot d'offre, sur l'ensemble
        du perimetre visible et non sur la page affichee. */
     couverture: { total: totalPerimetre, avecDecharge },
+    /* Combien de fiches portent de quoi joindre l'entreprise. Sert la mention
+       qui invite a completer les fiches deja en base. */
+    contacts: { total: totalSansContact, complets: avecContact },
     page: pageNum,
     pageSize: pageSizeNum,
   });
